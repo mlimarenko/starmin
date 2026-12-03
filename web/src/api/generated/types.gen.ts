@@ -1059,7 +1059,7 @@ export type ReportCategory = {
 
 export type RetentionSettings = {
     archiveDeletedAccountsFor?: number | null;
-    archiveDeletedItemsFor?: number | null;
+    archiveDeletedEmailsFor?: number | null;
     expungeSchedulingInboxAfter?: number | null;
     expungeShareNotifyAfter?: number | null;
     expungeSubmissionsAfter?: number | null;
@@ -3173,7 +3173,7 @@ export type ServerLogsData = {
          */
         cursor?: string;
         /**
-         * Fixed event category within this bounded native page, not a full-history search.
+         * Allowlisted native event selector applied before pagination.
          */
         event?: LogEvent;
     };

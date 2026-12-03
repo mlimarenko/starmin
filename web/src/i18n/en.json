@@ -349,7 +349,7 @@
       "expungeSubmissionsAfter": "Expunge submissions after",
       "expungeShareNotifyAfter": "Expunge share notifications after",
       "expungeSchedulingInboxAfter": "Expunge scheduling inbox after",
-      "archiveDeletedItemsFor": "Archive deleted items for",
+      "archiveDeletedEmailsFor": "Archive deleted emails for",
       "archiveDeletedAccountsFor": "Archive deleted accounts for",
       "holdMtaReportsFor": "Keep MTA reports for",
       "holdTracesFor": "Keep traces for",

@@ -349,7 +349,7 @@
       "expungeSubmissionsAfter": "Удалять заявки на отправку через",
       "expungeShareNotifyAfter": "Удалять уведомления об общем доступе через",
       "expungeSchedulingInboxAfter": "Очищать входящие приглашения через",
-      "archiveDeletedItemsFor": "Хранить архив удалённых элементов",
+      "archiveDeletedEmailsFor": "Хранить архив удалённых писем",
       "archiveDeletedAccountsFor": "Хранить архив удалённых аккаунтов",
       "holdMtaReportsFor": "Хранить отчёты MTA",
       "holdTracesFor": "Хранить трассировки",

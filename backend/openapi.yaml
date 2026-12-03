@@ -4678,7 +4678,7 @@ components:
           - 'null'
           format: int64
           minimum: 0
-        archiveDeletedItemsFor:
+        archiveDeletedEmailsFor:
           type:
           - integer
           - 'null'

@@ -131,7 +131,7 @@ settings!(RetentionSettings {
     expunge_submissions_after: u64 => ("expungeSubmissionsAfter", true, 1),
     expunge_share_notify_after: u64 => ("expungeShareNotifyAfter", true, 1),
     expunge_scheduling_inbox_after: u64 => ("expungeSchedulingInboxAfter", true, 1),
-    archive_deleted_items_for: u64 => ("archiveDeletedItemsFor", true, 1),
+    archive_deleted_emails_for: u64 => ("archiveDeletedEmailsFor", true, 1),
     archive_deleted_accounts_for: u64 => ("archiveDeletedAccountsFor", true, 1),
     hold_mta_reports_for: u64 => ("holdMtaReportsFor", true, 1),
     hold_traces_for: u64 => ("holdTracesFor", true, 1),
@@ -415,6 +415,43 @@ mod tests {
         assert!(
             serde_json::from_value::<SettingsPatch>(
                 json!({"section":"imap","changes":{"maxConcurrent":16}})
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn retention_email_archive_duration_round_trips() {
+        let changes = json!({"archiveDeletedEmailsFor":86_400_000});
+        let section: SettingsPatch =
+            serde_json::from_value(json!({"section":"retention","changes":changes})).unwrap();
+        assert_eq!(section.patch().unwrap(), changes);
+        let mut native = serde_json::Map::new();
+        for property in section.properties() {
+            native.insert((*property).to_string(), Value::Null);
+        }
+        native.insert("archiveDeletedEmailsFor".into(), json!(86_400_000));
+        let read = section.readback(&Value::Object(native)).unwrap();
+        assert_eq!(
+            serde_json::to_value(read).unwrap()["changes"]["archiveDeletedEmailsFor"],
+            json!(86_400_000)
+        );
+        let null_read = section
+            .readback(&Value::Object(
+                section
+                    .properties()
+                    .iter()
+                    .map(|property| ((*property).to_string(), Value::Null))
+                    .collect(),
+            ))
+            .unwrap();
+        assert_eq!(
+            serde_json::to_value(null_read).unwrap()["changes"]["archiveDeletedEmailsFor"],
+            Value::Null
+        );
+        assert!(
+            serde_json::from_value::<SettingsPatch>(
+                json!({"section":"retention","changes":{"archiveDeletedItemsFor":86_400_000}})
             )
             .is_err()
         );

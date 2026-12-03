@@ -15,7 +15,7 @@ const retentionFields = [
   'expungeSubmissionsAfter',
   'expungeShareNotifyAfter',
   'expungeSchedulingInboxAfter',
-  'archiveDeletedItemsFor',
+  'archiveDeletedEmailsFor',
   'archiveDeletedAccountsFor',
   'holdMtaReportsFor',
   'holdTracesFor',
