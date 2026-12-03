@@ -1,0 +1,56 @@
+# Example: starmin next to an existing Stalwart installation.
+#
+# 1. Create a service account in Stalwart with the admin role (for example
+#    starmin@example.com) and put its password into secrets/stalwart_password.
+# 2. secrets/db_password: a random string.
+# 3. secrets/admin_password_hash: `docker run --rm -i <image> hash-password < password.txt`.
+# 4. Configure distinct HTTPS origins on your reverse proxy, forwarding administration
+#    to port 8080 and personal webmail to port 8081. Register native OAuth separately.
+name: starmin
+
+services:
+  starmin:
+    image: registry.example.com/starmin:latest
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      STARMIN__SERVER__ADMIN__PUBLIC_ORIGIN: https://admin.example.com
+      STARMIN__SERVER__USER__PUBLIC_ORIGIN: https://webmail.example.com
+      # Set each surface's TRUSTED_PROXIES to your own exact trusted proxy addresses.
+      STARMIN__USER__UPSTREAM__BASE_URL: https://mail.example.com
+      STARMIN__DATABASE__PASSWORD_FILE: /run/secrets/db_password
+      STARMIN__STALWART__BASE_URL: https://mail.example.com
+      STARMIN__STALWART__USERNAME: starmin@example.com
+      STARMIN__STALWART__PASSWORD_FILE: /run/secrets/stalwart_password
+      STARMIN__AUTH__LOCAL_ADMIN__PASSWORD_HASH_FILE: /run/secrets/admin_password_hash
+    secrets: [db_password, stalwart_password, admin_password_hash]
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8081:8081"
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: starmin
+      POSTGRES_USER: starmin
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_password
+    secrets: [db_password]
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "starmin", "-d", "starmin"]
+      interval: 10s
+
+secrets:
+  db_password:
+    file: ./secrets/db_password
+  stalwart_password:
+    file: ./secrets/stalwart_password
+  admin_password_hash:
+    file: ./secrets/admin_password_hash
+
+volumes:
+  postgres: {}

@@ -1,0 +1,10 @@
+From: sender@example.org
+To: recipient@example.com
+Subject: Fixture message for the isolated webmail acceptance check
+Date: Thu, 01 Jan 2026 09:00:00 +0000
+Message-ID: <fixture-mail-1@example.org>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+This message is delivered by the isolated SMTP sink only. It must never leave the
+fixture network and it addresses no real domain.

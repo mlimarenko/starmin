@@ -1,0 +1,10 @@
+.git
+.ci-artifacts
+**/node_modules
+**/target
+**/dist
+**/coverage
+.env
+.env.*
+**/.env
+**/.env.*

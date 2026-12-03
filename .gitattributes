@@ -1,0 +1,3 @@
+# Unified-diff context lines encode an empty source line as one space.
+# Source whitespace is checked in the native tree before exporting this patch.
+deploy/stalwart/queue.patch whitespace=-blank-at-eol

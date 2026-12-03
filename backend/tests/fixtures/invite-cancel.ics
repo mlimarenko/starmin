@@ -1,0 +1,17 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//example.org//starmin fixture//EN
+METHOD:CANCEL
+CALSCALE:GREGORIAN
+BEGIN:VEVENT
+UID:fixture-invite-request@example.org
+DTSTAMP:20260101T093000Z
+DTSTART:20260115T100000Z
+DTEND:20260115T110000Z
+SUMMARY:Fixture invitation
+ORGANIZER;CN=Organizer:mailto:organizer@example.org
+ATTENDEE;CN=Recipient:mailto:recipient@example.com
+SEQUENCE:2
+STATUS:CANCELLED
+END:VEVENT
+END:VCALENDAR

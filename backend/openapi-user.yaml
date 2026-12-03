@@ -1,0 +1,2477 @@
+openapi: 3.1.0
+info:
+  title: Starmin Webmail
+  description: Personal mailbox, contacts and calendar
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  version: 0.1.0
+paths:
+  /api/v1/auth/config:
+    get:
+      tags:
+      - auth
+      operationId: config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserAuthConfig'
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - auth
+      operationId: logout
+      responses:
+        '204':
+          description: No Content
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+  /api/v1/auth/me:
+    get:
+      tags:
+      - auth
+      operationId: me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserMe'
+        '401':
+          description: Unauthorized
+  /api/v1/auth/sso/callback:
+    get:
+      tags:
+      - auth
+      operationId: callback
+      parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: state
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: iss
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: error
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      responses:
+        '303':
+          description: See Other
+  /api/v1/auth/sso/start:
+    get:
+      tags:
+      - auth
+      operationId: start
+      responses:
+        '303':
+          description: See Other
+        '401':
+          description: Unauthorized
+  /api/v1/branding:
+    get:
+      tags:
+      - branding
+      operationId: user_branding_get
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandingDocument'
+  /api/v1/branding/favicon:
+    get:
+      tags:
+      - branding
+      operationId: user_branding_favicon
+      responses:
+        '200':
+          description: OK
+          content:
+            image/png:
+              schema:
+                $ref: '#/components/schemas/BrandingFaviconUpload'
+        '404':
+          description: Not Found
+  /api/v1/calendar/calendars:
+    get:
+      tags:
+      - calendar
+      operationId: listCalendars
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Calendar'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+    post:
+      tags:
+      - calendar
+      operationId: createCalendar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarWrite'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedResource'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+  /api/v1/calendar/calendars/{id}:
+    put:
+      tags:
+      - calendar
+      operationId: updateCalendar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarWrite'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+    delete:
+      tags:
+      - calendar
+      operationId: deleteCalendar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+  /api/v1/calendar/events:
+    get:
+      tags:
+      - calendar
+      operationId: listCalendarEvents
+      parameters:
+      - name: calendar_id
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: before
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: time_zone
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CalendarEvent'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+    post:
+      tags:
+      - calendar
+      operationId: createCalendarEvent
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventWrite'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedResource'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+  /api/v1/calendar/events/import:
+    post:
+      tags:
+      - calendar
+      operationId: importCalendarEvent
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarImport'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarImportResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+  /api/v1/calendar/events/{id}:
+    get:
+      tags:
+      - calendar
+      operationId: getCalendarEvent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEvent'
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+    put:
+      tags:
+      - calendar
+      operationId: updateCalendarEvent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventWrite'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+    delete:
+      tags:
+      - calendar
+      operationId: deleteCalendarEvent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+  /api/v1/calendar/events/{id}/export:
+    get:
+      tags:
+      - calendar
+      operationId: exportCalendarEvent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            text/calendar:
+              schema:
+                type: string
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+  /api/v1/calendar/events/{id}/rsvp:
+    post:
+      tags:
+      - calendar
+      operationId: respondToCalendarEvent
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RsvpWrite'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+  /api/v1/calendar/invitations/import:
+    post:
+      tags:
+      - calendar
+      operationId: importCalendarInvitation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationImport'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarImportResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+  /api/v1/contacts:
+    get:
+      tags:
+      - contacts
+      operationId: contact_list
+      parameters:
+      - name: q
+        in: query
+        description: Match every case-insensitive query word across name, email, phone and organization.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: address_book
+        in: query
+        description: Restrict to one address book id.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: position
+        in: query
+        description: Nonnegative result position, at most 2147483647; defaults to zero.
+        required: false
+        schema:
+          type:
+          - integer
+          - 'null'
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactPage'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+    post:
+      tags:
+      - contacts
+      operationId: contact_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactInput'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDetail'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/contacts/address-books:
+    get:
+      tags:
+      - contacts
+      operationId: address_book_list
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AddressBookView'
+    post:
+      tags:
+      - contacts
+      operationId: address_book_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressBookInput'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressBookView'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/contacts/address-books/{id}:
+    delete:
+      tags:
+      - contacts
+      operationId: address_book_delete
+      parameters:
+      - name: id
+        in: path
+        description: Native address book id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+    patch:
+      tags:
+      - contacts
+      operationId: address_book_update
+      parameters:
+      - name: id
+        in: path
+        description: Native address book id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddressBookInput'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddressBookView'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/contacts/autocomplete:
+    get:
+      tags:
+      - contacts
+      operationId: contact_autocomplete
+      parameters:
+      - name: q
+        in: query
+        description: Search term for the type-ahead list.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContactSuggestion'
+  /api/v1/contacts/import:
+    post:
+      tags:
+      - contacts
+      operationId: contact_import
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactImport'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactImportResult'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/contacts/{id}:
+    get:
+      tags:
+      - contacts
+      operationId: contact_get
+      parameters:
+      - name: id
+        in: path
+        description: Native contact id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDetail'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+    delete:
+      tags:
+      - contacts
+      operationId: contact_delete
+      parameters:
+      - name: id
+        in: path
+        description: Native contact id
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+    patch:
+      tags:
+      - contacts
+      operationId: contact_update
+      parameters:
+      - name: id
+        in: path
+        description: Native contact id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactInput'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDetail'
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/contacts/{id}/export:
+    get:
+      tags:
+      - contacts
+      operationId: contact_export
+      parameters:
+      - name: id
+        in: path
+        description: Native contact id
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            text/vcard:
+              schema:
+                type: string
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+  /api/v1/health:
+    get:
+      tags:
+      - health
+      operationId: user_health
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserHealth'
+  /api/v1/mail/drafts:
+    post:
+      tags:
+      - personal mail
+      operationId: user_mail_save_draft
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftWrite'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DraftResult'
+  /api/v1/mail/drafts/{id}:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_draft
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Compose'
+  /api/v1/mail/folders:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_folders
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Folder'
+    post:
+      tags:
+      - personal mail
+      operationId: user_mail_create_folder
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderWrite'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+  /api/v1/mail/folders/{id}:
+    delete:
+      tags:
+      - personal mail
+      operationId: user_mail_delete_folder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+    patch:
+      tags:
+      - personal mail
+      operationId: user_mail_rename_folder
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FolderWrite'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+  /api/v1/mail/identities:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_identities
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MailIdentity'
+  /api/v1/mail/messages:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_messages
+      parameters:
+      - name: folder
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_PersonalSummary'
+  /api/v1/mail/messages/{id}:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_message
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: remote
+        in: query
+        description: HTTPS images are stripped until the owner opts in for this read.
+        required: false
+        schema:
+          type: boolean
+      - name: all
+        in: query
+        required: false
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonalMessage'
+    patch:
+      tags:
+      - personal mail
+      operationId: user_mail_change_message
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageChange'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MutationResult'
+  /api/v1/mail/messages/{id}/forward:
+    get:
+      tags:
+      - personal mail
+      summary: |-
+        Forward: a fresh message that owns the source's parts. Recipients start blank and the
+        source Bcc is never consulted. The raw plain and rich bodies are copied verbatim and
+        every representable part is carried over with its exact name, MIME type, cid and
+        inline disposition; an unrepresentable shape is refused, never flattened.
+      operationId: user_mail_forward
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Compose'
+  /api/v1/mail/messages/{id}/parts/{blob}:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_part
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: blob
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+  /api/v1/mail/messages/{id}/raw:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_raw
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            message/rfc822:
+              schema:
+                type: string
+  /api/v1/mail/messages/{id}/reply:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_reply
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: remote
+        in: query
+        description: HTTPS images are stripped until the owner opts in for this read.
+        required: false
+        schema:
+          type: boolean
+      - name: all
+        in: query
+        required: false
+        schema:
+          type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Compose'
+  /api/v1/mail/operations/{id}:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_operation
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendResult'
+  /api/v1/mail/send:
+    post:
+      tags:
+      - personal mail
+      operationId: user_mail_send
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendResult'
+  /api/v1/mail/threads/{id}:
+    get:
+      tags:
+      - personal mail
+      operationId: user_mail_thread
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PersonalMessage'
+  /api/v1/mail/uploads:
+    post:
+      tags:
+      - personal mail
+      operationId: user_mail_upload
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadResult'
+  /api/v1/preferences:
+    get:
+      tags:
+      - personal preferences
+      summary: The user's stored preferences, or the built-in defaults when none were saved yet.
+      operationId: user_preferences_get
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+    put:
+      tags:
+      - personal preferences
+      summary: |-
+        Replace the user's presentation preferences. Absent fields keep no meaning: the body is the
+        complete set, so the stored row is always exactly what was validated.
+      operationId: user_preferences_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Preferences'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Preferences'
+        '400':
+          description: Bad Request
+  /api/v1/rules:
+    get:
+      tags:
+      - personal rules
+      summary: The user's delivery rules and whether the panel manages their active script.
+      operationId: user_rules_get
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesView'
+    put:
+      tags:
+      - personal rules
+      summary: Write the rules and activate the panel's script, validating before activation.
+      operationId: user_rules_put
+      parameters:
+      - name: replace_active
+        in: query
+        description: Replace the active script the panel does not own.
+        required: false
+        schema:
+          type: boolean
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryRules'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesView'
+        '400':
+          description: Bad Request
+        '409':
+          description: Conflict
+    delete:
+      tags:
+      - personal rules
+      summary: Remove the panel's own script. A foreign active script is never deactivated or destroyed.
+      operationId: user_rules_delete
+      responses:
+        '204':
+          description: No Content
+components:
+  schemas:
+    Addr:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+        name:
+          type:
+          - string
+          - 'null'
+    AddressBookInput:
+      type: object
+      required:
+      - name
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        is_subscribed:
+          type:
+          - boolean
+          - 'null'
+        name:
+          type: string
+        sort_order:
+          type:
+          - integer
+          - 'null'
+          format: int64
+    AddressBookView:
+      type: object
+      required:
+      - id
+      - name
+      - sort_order
+      - is_subscribed
+      - is_default
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+        is_default:
+          type: boolean
+        is_subscribed:
+          type: boolean
+        name:
+          type: string
+        sort_order:
+          type: integer
+          format: int64
+    Attachment:
+      type: object
+      required:
+      - blob_id
+      - type
+      - size
+      - inline
+      properties:
+        blob_id:
+          type: string
+        inline:
+          type: boolean
+          description: Referenced from the HTML body (`cid:`) rather than listed as a separate file.
+        name:
+          type:
+          - string
+          - 'null'
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        type:
+          type: string
+    AutoReply:
+      type: object
+      description: Automatic reply sent while the mailbox is unattended.
+      required:
+      - subject
+      - body
+      properties:
+        body:
+          type: string
+          description: Plain-text reply body.
+        end_date:
+          type:
+          - string
+          - 'null'
+          description: Last day a reply is sent, inclusive, `YYYY-MM-DD`.
+        extra_addresses:
+          type: array
+          items:
+            type: string
+          description: Addresses besides the mailbox's own that count as "to me".
+        from:
+          type:
+          - string
+          - 'null'
+          description: Reply `From`; the mailbox's own address when absent.
+        interval_days:
+          type: integer
+          format: int32
+          description: 0 replies to every message; otherwise at most one reply per N days.
+          minimum: 0
+        start_date:
+          type:
+          - string
+          - 'null'
+          description: First day a reply is sent, inclusive, `YYYY-MM-DD`.
+        subject:
+          type: string
+          description: Reply subject; `{subject}` is replaced with the original subject.
+        utc_offset:
+          type: string
+          description: |-
+            Fixed UTC offset. On API writes, omission uses the configured rules default;
+            persisted markers without an offset mean UTC, independent of configuration.
+    BrandingDocument:
+      type: object
+      description: |-
+        What the panel renders with: the product name, the short logo text and the two
+        colour themes, each colour already a CSS-ready literal.
+      required:
+      - product_name
+      - logo_text
+      - light
+      - dark
+      properties:
+        dark:
+          $ref: '#/components/schemas/ThemeColours'
+          description: Colours applied under the dark theme.
+        favicon_version:
+          type:
+          - string
+          - 'null'
+          description: Content fingerprint for a custom favicon, also visible before sign-in.
+        light:
+          $ref: '#/components/schemas/ThemeColours'
+          description: Colours applied under the light theme.
+        logo_text:
+          type: string
+        product_name:
+          type: string
+    BrandingFaviconUpload:
+      type: string
+      format: binary
+    Calendar:
+      type: object
+      required:
+      - id
+      - name
+      - isDefault
+      - myRights
+      properties:
+        color:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+        isDefault:
+          type: boolean
+        myRights:
+          $ref: '#/components/schemas/CalendarRights'
+        name:
+          type: string
+        timeZone:
+          type:
+          - string
+          - 'null'
+    CalendarEvent:
+      type: object
+      required:
+      - id
+      - start
+      - duration
+      - isOrigin
+      - utcStart
+      - utcEnd
+      - calendarIds
+      properties:
+        baseEventId:
+          type:
+          - string
+          - 'null'
+        calendarIds:
+          type: object
+          additionalProperties:
+            type: boolean
+          propertyNames:
+            type: string
+        description:
+          type:
+          - string
+          - 'null'
+        duration:
+          type: string
+        id:
+          type: string
+        isOrigin:
+          type: boolean
+        showWithoutTime:
+          type: boolean
+        start:
+          type: string
+        timeZone:
+          type:
+          - string
+          - 'null'
+        title:
+          type:
+          - string
+          - 'null'
+        utcEnd:
+          type: string
+        utcStart:
+          type: string
+    CalendarImport:
+      type: object
+      description: Request body for a local-file import.
+      required:
+      - calendar_id
+      - data
+      - confirmed
+      properties:
+        calendar_id:
+          type: string
+        confirmed:
+          type: boolean
+          description: Acknowledge that the file is imported into the named calendar.
+        data:
+          type: string
+          description: The iCalendar file contents as text.
+      additionalProperties: false
+    CalendarImportResult:
+      type: object
+      required:
+      - id
+      - uid
+      - outcome
+      properties:
+        id:
+          type: string
+        outcome:
+          $ref: '#/components/schemas/ImportOutcome'
+        uid:
+          type: string
+    CalendarRights:
+      type: object
+      required:
+      - mayReadItems
+      - mayWriteAll
+      - mayWriteOwn
+      - mayRSVP
+      - mayDelete
+      properties:
+        mayDelete:
+          type: boolean
+        mayRSVP:
+          type: boolean
+        mayReadItems:
+          type: boolean
+        mayWriteAll:
+          type: boolean
+        mayWriteOwn:
+          type: boolean
+    CalendarWrite:
+      type: object
+      required:
+      - name
+      - color
+      - time_zone
+      properties:
+        color:
+          type: string
+        name:
+          type: string
+        time_zone:
+          type: string
+      additionalProperties: false
+    Compose:
+      type: object
+      required:
+      - identity_id
+      - subject
+      - text
+      properties:
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComposeAttachment'
+        bcc:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComposeAddress'
+        cc:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComposeAddress'
+        forward_of_message:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Owner-checked source message whose parts this compose forwards. It grants
+            ownership of the referenced parts only: never a reply thread, never an
+            `inReplyTo`/`references` header and never blanket access to source blobs.
+        html:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Optional rich alternative. Present only when the composer is in rich mode;
+            a missing or `null` value keeps the plain-text-only native message.
+        identity_id:
+          type: string
+        reply_to_message:
+          type:
+          - string
+          - 'null'
+          description: Owner-checked source message; references are resolved server-side.
+        subject:
+          type: string
+        text:
+          type: string
+        to:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComposeAddress'
+      additionalProperties: false
+    ComposeAddress:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+        name:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+    ComposeAttachment:
+      type: object
+      required:
+      - blob_id
+      - mime
+      properties:
+        blob_id:
+          type: string
+        cid:
+          type:
+          - string
+          - 'null'
+          description: |-
+            Content-ID referenced from the rich body (`cid:`), stored without the angle
+            brackets. Present only when the owning source, previous draft or upload carries
+            one the composer can reproduce verbatim; a regular upload leaves it empty.
+        inline:
+          type: boolean
+          description: |-
+            Presents the part as `Content-Disposition: inline`. Set only for a part the
+            source declared inline; an ordinary upload or plain conversion stays a file.
+        mime:
+          type: string
+        name:
+          type:
+          - string
+          - 'null'
+          description: Native filename, if present. Unnamed parts stay unnamed when written back.
+      additionalProperties: false
+    ContactDetail:
+      type: object
+      required:
+      - id
+      - full_name
+      - emails
+      - phones
+      - address_book_ids
+      properties:
+        address_book_ids:
+          type: array
+          items:
+            type: string
+        emails:
+          type: array
+          items:
+            type: string
+        full_name:
+          type: string
+        given_name:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+        kind:
+          type:
+          - string
+          - 'null'
+        notes:
+          type:
+          - string
+          - 'null'
+        organization:
+          type:
+          - string
+          - 'null'
+        phones:
+          type: array
+          items:
+            type: string
+        surname:
+          type:
+          - string
+          - 'null'
+        uid:
+          type:
+          - string
+          - 'null'
+    ContactImport:
+      type: object
+      required:
+      - content
+      - address_book_id
+      properties:
+        address_book_id:
+          type: string
+        content:
+          type: string
+          description: The vCard file contents as text.
+      additionalProperties: false
+    ContactImportFailure:
+      type: object
+      required:
+      - index
+      - code
+      - message
+      properties:
+        code:
+          type: string
+        index:
+          type: integer
+          minimum: 0
+        message:
+          type: string
+    ContactImportResult:
+      type: object
+      description: Import acknowledgement. Failed indices are zero-based file order; writes are never retried.
+      required:
+      - created
+      - failed
+      properties:
+        created:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDetail'
+        failed:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactImportFailure'
+    ContactInput:
+      type: object
+      required:
+      - full_name
+      - address_book_ids
+      properties:
+        address_book_ids:
+          type: array
+          items:
+            type: string
+        emails:
+          type: array
+          items:
+            type: string
+        full_name:
+          type: string
+        given_name:
+          type:
+          - string
+          - 'null'
+        notes:
+          type:
+          - string
+          - 'null'
+        organization:
+          type:
+          - string
+          - 'null'
+        phones:
+          type: array
+          items:
+            type: string
+        surname:
+          type:
+          - string
+          - 'null'
+        uid:
+          type:
+          - string
+          - 'null'
+          description: A stable UID; generated server-side when absent. Never changed on update.
+    ContactPage:
+      type: object
+      description: One page of the contact list plus the server-reported total.
+      required:
+      - items
+      - total
+      - position
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactSummary'
+        next_position:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: Next result position; native listing advances by queried ids, search by matches.
+          minimum: 0
+        position:
+          type: integer
+          format: int32
+          description: Result position, which may be zero for an out-of-range empty native page.
+          minimum: 0
+        total:
+          type: integer
+          format: int64
+          description: Matches in the account for the same filter, not only the returned page.
+          minimum: 0
+    ContactSuggestion:
+      type: object
+      required:
+      - id
+      - full_name
+      properties:
+        email:
+          type:
+          - string
+          - 'null'
+        full_name:
+          type: string
+        id:
+          type: string
+    ContactSummary:
+      type: object
+      required:
+      - id
+      - full_name
+      properties:
+        full_name:
+          type: string
+        id:
+          type: string
+        organization:
+          type:
+          - string
+          - 'null'
+        primary_email:
+          type:
+          - string
+          - 'null'
+    CreatedResource:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+    DeliveryCondition:
+      type: object
+      description: |-
+        A finite, native-Sieve-executable condition on an incoming message.
+
+        Every present field must match (logical AND). At least one field is required. Matching uses
+        the default case-insensitive comparator over parsed header addresses; no regular expressions
+        and no substring aliases are implied.
+      properties:
+        from:
+          type:
+          - string
+          - 'null'
+          description: Exact `From` address, compared case-insensitively against the parsed address.
+        from_domain:
+          type:
+          - string
+          - 'null'
+          description: '`From` domain, compared case-insensitively against the parsed domain part.'
+        subject_contains:
+          type:
+          - string
+          - 'null'
+          description: Case-insensitive substring of the `Subject` header.
+    DeliveryRules:
+      type: object
+      description: Delivery rules of one mailbox.
+      properties:
+        auto_reply:
+          oneOf:
+          - $ref: '#/components/schemas/AutoReply'
+            description: Auto-reply; absent means the mailbox does not auto-reply.
+          - type: 'null'
+        blocked_attachment_extensions:
+          type: array
+          items:
+            type: string
+          description: |-
+            Quarantine matching filenames before forwarding or replying. Extensions have no dot.
+            Enclosed messages are quarantined too, since MIME iteration does not inspect their body.
+        condition:
+          oneOf:
+          - $ref: '#/components/schemas/DeliveryCondition'
+            description: |-
+              An optional condition on the incoming message; when present, forwarding, discard and
+              auto-reply run only for messages it matches. Quarantine is unaffected and always first.
+          - type: 'null'
+        forward_to:
+          type: array
+          items:
+            type: string
+          description: Addresses the mail is redirected to.
+        forward_window:
+          oneOf:
+          - $ref: '#/components/schemas/ForwardWindow'
+            description: An optional date window for redirects; outside it the mailbox keeps the message.
+          - type: 'null'
+        keep_copy:
+          type: boolean
+          description: Deliver to the mailbox itself as well as forwarding.
+        quarantine_spam:
+          type: boolean
+          description: Quarantine server-classified spam before delivery actions. Unclassified mail passes.
+    Density:
+      type: string
+      description: Row height of the personal message list.
+      enum:
+      - comfortable
+      - compact
+    DraftResult:
+      type: object
+      required:
+      - id
+      - attachments
+      properties:
+        attachments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComposeAttachment'
+          description: |-
+            The saved draft's own part identities. A client that composed from a forward
+            source must replace its stale source blob ids with these before the next save.
+        id:
+          type: string
+    DraftWrite:
+      type: object
+      required:
+      - compose
+      properties:
+        compose:
+          $ref: '#/components/schemas/Compose'
+        previous_id:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+    ErrorBody:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          description: Stable machine code, e.g. `address.taken`.
+        message:
+          type: string
+          description: English description for logs and API clients.
+    EventWrite:
+      type: object
+      required:
+      - calendar_id
+      - title
+      - description
+      - start
+      - time_zone
+      - all_day
+      - duration_minutes
+      properties:
+        alert_minutes:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: Omission preserves alerts on edit; zero explicitly removes alerts.
+          minimum: 0
+        all_day:
+          type: boolean
+        attendees:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Set on creation only. Editing participants uses native scheduling, not SMTP.
+        calendar_id:
+          type: string
+        clear_recurrence:
+          type: boolean
+        description:
+          type: string
+        duration_minutes:
+          type: integer
+          format: int32
+          description: Timed events use minutes; all-day events use whole multiples of 1440.
+          minimum: 0
+        recurrence:
+          oneOf:
+          - $ref: '#/components/schemas/RecurrenceWrite'
+            description: Omission preserves recurrence on edit. `clear_recurrence` removes it explicitly.
+          - type: 'null'
+        start:
+          type: string
+          description: '`JSCalendar` `LocalDateTime`, without a UTC suffix or offset.'
+        time_zone:
+          type: string
+          description: IANA timezone, interpreted by Stalwart, not by the browser's timezone.
+        title:
+          type: string
+      additionalProperties: false
+    Folder:
+      type: object
+      required:
+      - id
+      - name
+      - total
+      - unread
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        parent_id:
+          type:
+          - string
+          - 'null'
+        role:
+          type:
+          - string
+          - 'null'
+          description: JMAP role such as `inbox` or `sent`, when Stalwart assigns one.
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+        unread:
+          type: integer
+          format: int32
+          minimum: 0
+    FolderWrite:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+        parent_id:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+    ForwardWindow:
+      type: object
+      description: Inclusive calendar dates in a fixed UTC offset; at least one bound is required.
+      properties:
+        end_date:
+          type:
+          - string
+          - 'null'
+        start_date:
+          type:
+          - string
+          - 'null'
+        utc_offset:
+          type: string
+          description: |-
+            Fixed UTC offset. On API writes, omission uses the configured rules default;
+            persisted markers without an offset mean UTC, independent of configuration.
+    Frequency:
+      type: string
+      enum:
+      - daily
+      - weekly
+      - monthly
+      - yearly
+    ImportOutcome:
+      type: string
+      description: How an import resolved, stated explicitly instead of replaying a native write.
+      enum:
+      - created
+      - alreadyImported
+    InvitationImport:
+      type: object
+      description: Request body for an inbound invitation import.
+      required:
+      - message_id
+      - blob_id
+      - calendar_id
+      - confirmed
+      properties:
+        blob_id:
+          type: string
+          description: Native blob id of the calendar attachment, from the owned message.
+        calendar_id:
+          type: string
+        confirmed:
+          type: boolean
+        message_id:
+          type: string
+      additionalProperties: false
+    Locale:
+      type: string
+      description: |-
+        Interface language of the signed-in user.
+
+        `Auto` is the default: the browser's own language decides, and no explicit choice is
+        stored. Saving `en` or `ru` overrides it until the user picks `Auto` again.
+      enum:
+      - auto
+      - en
+      - ru
+    MailIdentity:
+      type: object
+      required:
+      - id
+      - name
+      - email
+      - may_delete
+      properties:
+        email:
+          type: string
+        id:
+          type: string
+        may_delete:
+          type: boolean
+        name:
+          type: string
+    Message:
+      allOf:
+      - $ref: '#/components/schemas/MessageSummary'
+      - type: object
+        required:
+        - cc
+        - reply_to
+        - attachments
+        - blob_id
+        properties:
+          attachments:
+            type: array
+            items:
+              $ref: '#/components/schemas/Attachment'
+          blob_id:
+            type: string
+            description: Blob of the raw RFC 5322 message, downloadable at `/messages/{id}/raw`.
+          cc:
+            type: array
+            items:
+              $ref: '#/components/schemas/Addr'
+          html_body:
+            type:
+            - string
+            - 'null'
+            description: Sanitized; see `crate::html`.
+          reply_to:
+            type: array
+            items:
+              $ref: '#/components/schemas/Addr'
+          sent_at:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          text_body:
+            type:
+            - string
+            - 'null'
+    MessageAction:
+      type: string
+      enum:
+      - seen
+      - unseen
+      - star
+      - unstar
+      - move
+      - copy
+      - archive
+      - junk
+      - trash
+      - delete
+    MessageChange:
+      type: object
+      required:
+      - action
+      properties:
+        action:
+          $ref: '#/components/schemas/MessageAction'
+        folder_id:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
+    MessageSummary:
+      type: object
+      required:
+      - id
+      - from
+      - to
+      - received_at
+      - size
+      - seen
+      - has_attachment
+      properties:
+        from:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addr'
+        has_attachment:
+          type: boolean
+        id:
+          type: string
+        preview:
+          type:
+          - string
+          - 'null'
+        received_at:
+          type: string
+          format: date-time
+        seen:
+          type: boolean
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        subject:
+          type:
+          - string
+          - 'null'
+        to:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addr'
+    MutationResult:
+      type: object
+      required:
+      - id
+      properties:
+        id:
+          type: string
+    Page_PersonalSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            allOf:
+            - $ref: '#/components/schemas/MessageSummary'
+            - type: object
+              required:
+              - thread_id
+              - starred
+              - mailbox_ids
+              properties:
+                mailbox_ids:
+                  type: array
+                  items:
+                    type: string
+                starred:
+                  type: boolean
+                thread_id:
+                  type: string
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    ParticipationStatus:
+      type: string
+      enum:
+      - accepted
+      - declined
+      - tentative
+    PersonalMessage:
+      allOf:
+      - $ref: '#/components/schemas/Message'
+      - type: object
+        required:
+        - thread_id
+        - starred
+        - mailbox_ids
+        - bcc
+        properties:
+          bcc:
+            type: array
+            items:
+              $ref: '#/components/schemas/ComposeAddress'
+            description: Returned only to the owner, for native draft restoration.
+          mailbox_ids:
+            type: array
+            items:
+              type: string
+          starred:
+            type: boolean
+          thread_id:
+            type: string
+    PersonalSummary:
+      allOf:
+      - $ref: '#/components/schemas/MessageSummary'
+      - type: object
+        required:
+        - thread_id
+        - starred
+        - mailbox_ids
+        properties:
+          mailbox_ids:
+            type: array
+            items:
+              type: string
+          starred:
+            type: boolean
+          thread_id:
+            type: string
+    Preferences:
+      type: object
+      description: Presentation preferences of one mail user. Absent row means the defaults.
+      required:
+      - locale
+      - theme
+      - density
+      - messages_per_page
+      properties:
+        default_folder:
+          type:
+          - string
+          - 'null'
+          description: Native mailbox id opened after sign-in; absent opens the inbox.
+        density:
+          $ref: '#/components/schemas/Density'
+        locale:
+          $ref: '#/components/schemas/Locale'
+        messages_per_page:
+          type: integer
+          format: int32
+          description: Messages requested per page; the personal list route clamps to this range too.
+          minimum: 0
+        theme:
+          $ref: '#/components/schemas/Theme'
+      additionalProperties: false
+    RecurrenceWrite:
+      type: object
+      required:
+      - frequency
+      - interval
+      - count
+      properties:
+        count:
+          type: integer
+          format: int32
+          minimum: 0
+        frequency:
+          $ref: '#/components/schemas/Frequency'
+        interval:
+          type: integer
+          format: int32
+          minimum: 0
+      additionalProperties: false
+    RsvpWrite:
+      type: object
+      required:
+      - status
+      properties:
+        status:
+          $ref: '#/components/schemas/ParticipationStatus'
+      additionalProperties: false
+    RulesView:
+      type: object
+      description: The user's rules and whether the panel manages their active Sieve script.
+      required:
+      - default_utc_offset
+      - managed
+      properties:
+        default_utc_offset:
+          type: string
+          description: Fixed UTC offset for newly created date windows; existing rules retain their own offset.
+        managed:
+          type: boolean
+          description: The active script belongs to the panel (or there is none).
+        other_active_script:
+          type:
+          - string
+          - 'null'
+          description: Name of the active script the panel does not own, if any.
+        rules:
+          oneOf:
+          - $ref: '#/components/schemas/DeliveryRules'
+            description: The panel's model; absent when there is none or another script is active.
+          - type: 'null'
+        script:
+          type:
+          - string
+          - 'null'
+          description: Text of that foreign script, to show it read-only.
+    SendRequest:
+      type: object
+      required:
+      - operation_id
+      - draft_id
+      - compose
+      properties:
+        compose:
+          $ref: '#/components/schemas/Compose'
+        draft_id:
+          type: string
+          description: A native draft can be dispatched only once, even with a different operation key.
+        operation_id:
+          type: string
+          description: A stable browser-generated key. Reusing it never dispatches submission again.
+      additionalProperties: false
+    SendResult:
+      type: object
+      required:
+      - operation_id
+      - status
+      - filed
+      properties:
+        email_id:
+          type:
+          - string
+          - 'null'
+        filed:
+          type: boolean
+        operation_id:
+          type: string
+        status:
+          type: string
+          description: |-
+            `pending`: reserved/uncertain, never retry. `sent`: submitted. `rejected`:
+            proven not queued, including a conclusive native prequeue rejection after
+            method invocation. The draft is released, but this key remains terminal.
+        submission_id:
+          type:
+          - string
+          - 'null'
+    Theme:
+      type: string
+      description: Colour mode the browser uses unless the user overrides it per device.
+      enum:
+      - system
+      - light
+      - dark
+    ThemeColours:
+      type: object
+      description: The two panel accents that carry a brand colour.
+      required:
+      - primary
+      - accent
+      properties:
+        accent:
+          type: string
+        primary:
+          type: string
+    UploadRequest:
+      type: object
+      required:
+      - name
+      - mime
+      - data
+      properties:
+        data:
+          type: string
+          description: Base64 of at most 25 MiB; upload response is confined to the owner's account.
+        mime:
+          type: string
+        name:
+          type: string
+      additionalProperties: false
+    UploadResult:
+      type: object
+      required:
+      - blob_id
+      - name
+      - mime
+      - size
+      properties:
+        blob_id:
+          type: string
+        mime:
+          type: string
+        name:
+          type: string
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+    UserAuthConfig:
+      type: object
+      required:
+      - configured
+      properties:
+        configured:
+          type: boolean
+          description: Configuration only, not a claim that an external issuer's bearer is accepted.
+    UserHealth:
+      type: object
+      required:
+      - database
+      - authentication_configured
+      properties:
+        authentication_configured:
+          type: boolean
+        database:
+          type: boolean
+    UserMe:
+      type: object
+      required:
+      - issuer
+      - subject
+      - username
+      - name
+      - csrf_token
+      properties:
+        csrf_token:
+          type: string
+          description: Send as X-Mail-CSRF-Token on mutations. Never reuse the operator CSRF token.
+        issuer:
+          type: string
+        name:
+          type: string
+        subject:
+          type: string
+        username:
+          type: string

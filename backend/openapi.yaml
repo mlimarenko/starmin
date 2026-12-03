@@ -1,0 +1,6048 @@
+openapi: 3.1.0
+info:
+  title: Starmin
+  description: Web admin panel for the Stalwart mail server
+  license:
+    name: AGPL-3.0-only
+    identifier: AGPL-3.0-only
+  version: 0.1.0
+paths:
+  /api/v1/accounts:
+    get:
+      tags:
+      - accounts
+      operationId: accounts_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AccountSummary'
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - accounts
+      operationId: accounts_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAccount'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDetail'
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/accounts/bulk:
+    post:
+      tags:
+      - accounts
+      summary: |-
+        Apply one action to every requested mailbox. The whole request is validated
+        before the first write; every input gets its own result and its own audit row.
+      operationId: bulk
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkResponse'
+        '400':
+          description: Bad Request
+      security:
+      - apiToken: []
+  /api/v1/accounts/facets:
+    get:
+      tags:
+      - accounts
+      summary: Distinct values of one mailbox column with their counts.
+      operationId: account_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}:
+    get:
+      tags:
+      - accounts
+      operationId: accounts_details
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDetail'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    delete:
+      tags:
+      - accounts
+      operationId: accounts_delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: confirm
+        in: query
+        description: Full mailbox address, as a confirmation.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Deleted'
+        '400':
+          description: Bad Request
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - accounts
+      operationId: accounts_update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAccount'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDetail'
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/attachments/{blob_id}:
+    get:
+      tags:
+      - mail
+      operationId: attachment
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: blob_id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: query
+        description: File name to offer on download; the blob id when absent.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: type
+        in: query
+        description: MIME type; `application/octet-stream` when absent or malformed.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      responses:
+        '200':
+          description: Attachment
+          content:
+            application/octet-stream: {}
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/lock:
+    put:
+      tags:
+      - accounts
+      operationId: set_lock
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetLock'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountDetail'
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/mail-cleanup/execute:
+    post:
+      tags:
+      - mail
+      operationId: cleanupExecute
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CleanupExecute'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleanupResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/mail-cleanup/preview:
+    post:
+      tags:
+      - mail
+      operationId: cleanupPreview
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CleanupSelection'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CleanupPreview'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/mailboxes:
+    get:
+      tags:
+      - mail
+      operationId: mailboxes
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Folder'
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/messages:
+    get:
+      tags:
+      - mail
+      operationId: messages
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: folder
+        in: query
+        description: Folder (mailbox) id; all folders when absent.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: q
+        in: query
+        description: Text search over subject, addresses and body.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_MessageSummary'
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/messages/{message_id}:
+    get:
+      tags:
+      - mail
+      operationId: message
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: message_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/messages/{message_id}/raw:
+    get:
+      tags:
+      - mail
+      operationId: raw
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: message_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Raw RFC 5322 message
+          content:
+            message/rfc822: {}
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/password:
+    put:
+      tags:
+      - accounts
+      operationId: set_password
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPassword'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+      security:
+      - apiToken: []
+  /api/v1/accounts/{id}/rules:
+    get:
+      tags:
+      - rules
+      summary: The rules of a mailbox and whether the panel manages its active script.
+      operationId: get_rules
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesView'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    put:
+      tags:
+      - rules
+      summary: Write the rules and activate the panel's script.
+      operationId: put_rules
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: replace_active
+        in: query
+        description: Replace the active script the panel does not own.
+        required: false
+        schema:
+          type: boolean
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeliveryRules'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RulesView'
+        '400':
+          description: Bad Request
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+    delete:
+      tags:
+      - rules
+      summary: Remove the panel's script.
+      operationId: delete_rules
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+      security:
+      - apiToken: []
+  /api/v1/audit:
+    get:
+      tags:
+      - audit
+      summary: Audit log, newest first.
+      operationId: audit_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_AuditEntry'
+      security:
+      - apiToken: []
+  /api/v1/audit/facets:
+    get:
+      tags:
+      - audit
+      summary: Distinct values of one audit column with their counts.
+      operationId: audit_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/auth/config:
+    get:
+      tags:
+      - auth
+      operationId: config
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthConfig'
+  /api/v1/auth/login:
+    post:
+      tags:
+      - auth
+      operationId: login
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+        required: true
+      responses:
+        '204':
+          description: No Content
+        '401':
+          description: Unauthorized
+        '429':
+          description: Too Many Requests
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - auth
+      operationId: logout
+      responses:
+        '204':
+          description: No Content
+  /api/v1/auth/me:
+    get:
+      tags:
+      - auth
+      operationId: me
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Unauthorized
+  /api/v1/auth/sso/callback:
+    get:
+      tags:
+      - auth
+      summary: IdP redirect target. Errors send the browser to `/login?error=<code>`.
+      description: |-
+        The binding cookie must match the pending row before anything else happens: a mismatch is
+        declined before the IdP is contacted, before any session is created, and without consuming
+        the pending row (so a forged callback cannot cancel the real browser's sign-in).
+      operationId: sso_callback
+      parameters:
+      - name: code
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: state
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: error
+        in: query
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      responses:
+        '303':
+          description: See Other
+  /api/v1/auth/sso/start:
+    get:
+      tags:
+      - auth
+      operationId: sso_start
+      parameters:
+      - name: return_to
+        in: query
+        description: Where to return after sign-in (a path inside the panel).
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      responses:
+        '303':
+          description: See Other
+  /api/v1/branding:
+    get:
+      tags:
+      - branding
+      summary: Public branding for the shell and sign-in page; it contains no administrative state.
+      operationId: branding_get
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BrandingDocument'
+      security: []
+    put:
+      tags:
+      - branding
+      summary: Save names and colours without changing the independently uploaded icon.
+      operationId: branding_put
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandingSettings'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+      security:
+      - apiToken: []
+  /api/v1/branding/favicon:
+    get:
+      tags:
+      - branding
+      summary: Public canonical PNG bytes for the shell and sign-in page, never uploaded documents.
+      operationId: branding_favicon
+      responses:
+        '200':
+          description: OK
+          content:
+            image/png:
+              schema:
+                $ref: '#/components/schemas/BrandingFaviconUpload'
+        '404':
+          description: Not Found
+      security: []
+    put:
+      tags:
+      - branding
+      summary: |-
+        Upload a favicon. Administrator only and audited; the bytes are validated by their own
+        header before they are stored, so the media type always describes the stored file.
+      operationId: branding_favicon_put
+      requestBody:
+        content:
+          image/png:
+            schema:
+              $ref: '#/components/schemas/BrandingFaviconUpload'
+          image/vnd.microsoft.icon:
+            schema:
+              $ref: '#/components/schemas/BrandingFaviconUpload'
+          image/x-icon:
+            schema:
+              $ref: '#/components/schemas/BrandingFaviconUpload'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+      security:
+      - apiToken: []
+    delete:
+      tags:
+      - branding
+      summary: Clear the favicon and fall back to the built-in icon.
+      operationId: branding_favicon_delete
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+        '403':
+          description: Forbidden
+      security:
+      - apiToken: []
+  /api/v1/branding/reset:
+    put:
+      tags:
+      - branding
+      summary: |-
+        Restore the built-in look. Administrator only and audited; the favicon is cleared with
+        the rest so the default icon comes back.
+      operationId: branding_reset
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+        '403':
+          description: Forbidden
+      security:
+      - apiToken: []
+  /api/v1/branding/settings:
+    get:
+      tags:
+      - branding
+      summary: The stored branding plus the defaults, for the administration form. Administrator only.
+      operationId: branding_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Branding'
+        '403':
+          description: Forbidden
+      security:
+      - apiToken: []
+  /api/v1/domains:
+    get:
+      tags:
+      - accounts
+      operationId: domains
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Domain'
+      security:
+      - apiToken: []
+  /api/v1/health:
+    get:
+      tags:
+      - health
+      summary: 'Readiness: the panel database and Stalwart respond.'
+      operationId: health
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /api/v1/lists:
+    get:
+      tags:
+      - lists
+      operationId: lists_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_ListSummary'
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - lists
+      operationId: lists_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateList'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListDetail'
+        '400':
+          description: Bad Request
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/lists/facets:
+    get:
+      tags:
+      - lists
+      summary: Distinct values of one mailing-list column with their counts.
+      operationId: list_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/lists/{id}:
+    get:
+      tags:
+      - lists
+      operationId: lists_details
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListDetail'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    delete:
+      tags:
+      - lists
+      operationId: lists_delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: confirm
+        in: query
+        description: Full list address, as a confirmation.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - lists
+      summary: A coverage-changing update returns the total warnings from both reloads.
+      operationId: lists_update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateList'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListDetail'
+        '400':
+          description: Bad Request
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/lists/{id}/admission:
+    get:
+      tags:
+      - lists
+      operationId: lists_admission
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAdmissionView'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    put:
+      tags:
+      - lists
+      operationId: lists_set_admission
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetListAdmission'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListAdmissionView'
+        '400':
+          description: Bad Request
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/mcp:
+    post:
+      tags:
+      - mcp
+      operationId: endpoint
+      requestBody:
+        content:
+          application/json:
+            schema: {}
+        required: true
+      responses:
+        '200':
+          description: JSON-RPC 2.0 response
+        '202':
+          description: Accepted notification
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '405':
+          description: Method Not Allowed
+      security:
+      - apiToken: []
+  /api/v1/metrics/overview:
+    get:
+      tags:
+      - metrics
+      summary: 'Current snapshot: counter groups and the live native queue total.'
+      operationId: overview
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+      security:
+      - apiToken: []
+  /api/v1/metrics/reports/{kind}:
+    get:
+      tags:
+      - metrics
+      summary: Drill-down report; an unknown kind is a 404, an unreachable source yields null values.
+      operationId: reports
+      parameters:
+      - name: kind
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+  /api/v1/metrics/series:
+    get:
+      tags:
+      - metrics
+      summary: Bounded history points with honest coverage.
+      operationId: series
+      parameters:
+      - name: window
+        in: query
+        description: 'History window: `24h` (default) or `7d`.'
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/Window'
+          - type: 'null'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Series'
+        '400':
+          description: Bad Request
+      security:
+      - apiToken: []
+  /api/v1/queue:
+    get:
+      tags:
+      - queue
+      operationId: queue_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_QueuedSummary'
+      security:
+      - apiToken: []
+  /api/v1/queue/facets:
+    get:
+      tags:
+      - queue
+      summary: Distinct values of one queue column with their counts.
+      operationId: queue_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/queue/{id}:
+    get:
+      tags:
+      - queue
+      operationId: queue_details
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueuedDetail'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    delete:
+      tags:
+      - queue
+      operationId: queue_delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+  /api/v1/queue/{id}/retry:
+    post:
+      tags:
+      - queue
+      operationId: retry
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueuedDetail'
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/server/actions:
+    post:
+      tags:
+      - server
+      summary: Explicit predefined action; acknowledgement does not guarantee runtime activation.
+      operationId: run_server_action
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ServerActionRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServerActionResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/blocked-ips:
+    get:
+      tags:
+      - server
+      summary: List the native blocked IP registry. Incomplete native responses fail closed.
+      operationId: blocked_ips
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlockedIps'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/blocked-ips/{id}/unblock:
+    post:
+      tags:
+      - server
+      summary: Removal is not atomic with the stale-record check. An audit failure can follow a completed removal; inspect before retrying.
+      operationId: unblock_ip
+      parameters:
+      - name: id
+        in: path
+        description: Native blocked IP ID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnblockRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnblockResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '500':
+          description: Audit failure may follow removal; inspect before retrying
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/diagnostics:
+    post:
+      tags:
+      - server
+      summary: Runs a fixed synthetic fixture; no caller-supplied content or network target is accepted.
+      operationId: run_server_diagnostic
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiagnosticsRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiagnosticsResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/logs:
+    get:
+      tags:
+      - server
+      summary: Read one bounded page of native logs and decoded operational details.
+      operationId: server_logs
+      parameters:
+      - name: limit
+        in: query
+        description: Page size, from 1 through 100.
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: cursor
+        in: query
+        description: Last native log identifier of the previous page; not a numeric offset.
+        required: false
+        schema:
+          type: string
+      - name: event
+        in: query
+        description: Allowlisted native event selector applied before pagination.
+        required: false
+        schema:
+          $ref: '#/components/schemas/LogEvent'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LogsResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Native logs unavailable or malformed
+      security:
+      - apiToken: []
+  /api/v1/server/settings:
+    get:
+      tags:
+      - server
+      summary: Read native registry values, which may include native defaults. Activation is not observable.
+      operationId: server_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettingsView'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - server
+      summary: |-
+        Save one singleton's dirty properties. No implicit reload; success requires acknowledgement and readback.
+        Failure after a write can mean the values were saved; reload and re-read before retrying.
+      operationId: save_server_settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SettingsPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SaveResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Native rejection or unconfirmed save/readback. A write may already be stored; activation is unknown. Re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '500':
+          description: Internal or audit failure. A native write may already be stored; activation is unknown. Re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/classifier:
+    get:
+      tags:
+      - spam
+      operationId: spam_classifier
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassifierView'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - spam
+      operationId: patch_spam_classifier
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpamClassifierPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassifierView'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/dnsbl:
+    get:
+      tags:
+      - spam
+      operationId: spam_dnsbl
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsblView'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/dnsbl/servers:
+    post:
+      tags:
+      - spam
+      operationId: create_dnsbl_server
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DnsblServerCreate'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsblServer'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/dnsbl/servers/{id}:
+    delete:
+      tags:
+      - spam
+      operationId: delete_dnsbl_server
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - spam
+      operationId: patch_dnsbl_server
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DnsblServerPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsblServer'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/dnsbl/settings:
+    patch:
+      tags:
+      - spam
+      operationId: patch_dnsbl_settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DnsblSettingsPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DnsblView'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/file-extensions:
+    get:
+      tags:
+      - spam
+      summary: Native file-extension classification (`x:SpamFileExtension`).
+      operationId: spam_file_extensions
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/FileExtension'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - spam
+      operationId: create_file_extension
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileExtensionCreate'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileExtension'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/file-extensions/{id}:
+    delete:
+      tags:
+      - spam
+      operationId: delete_file_extension
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - spam
+      operationId: patch_file_extension
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileExtensionPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileExtension'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/llm:
+    get:
+      tags:
+      - spam
+      summary: LLM classifier identity, without its credential.
+      operationId: spam_llm
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LlmView'
+        '403':
+          description: Forbidden
+        '501':
+          description: Not Implemented
+      security:
+      - apiToken: []
+  /api/v1/spam/pyzor:
+    get:
+      tags:
+      - spam
+      operationId: spam_pyzor
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PyzorView'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - spam
+      operationId: patch_spam_pyzor
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpamPyzorPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PyzorView'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/rules:
+    get:
+      tags:
+      - spam
+      summary: Native filter rules (`x:SpamRule`).
+      operationId: spam_rules
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SpamRule'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - spam
+      operationId: create_spam_rule
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpamRuleCreate'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpamRule'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/rules/{id}:
+    delete:
+      tags:
+      - spam
+      operationId: delete_spam_rule
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - spam
+      summary: Patch rule metadata or its ordered condition, then return fresh native per-ID readback.
+      operationId: patch_spam_rule
+      parameters:
+      - name: id
+        in: path
+        description: Native rule identifier
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpamRulePatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpamRule'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/settings:
+    get:
+      tags:
+      - spam
+      summary: Global anti-spam thresholds and toggles (`x:SpamSettings`).
+      operationId: spam_settings
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpamSettingsView'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    put:
+      tags:
+      - spam
+      summary: Change the global anti-spam settings; returns the state read back from Stalwart.
+      operationId: save_spam_settings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpamSettings'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpamSettingsView'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/tags:
+    get:
+      tags:
+      - spam
+      summary: Native score and action tags (`x:SpamTag`).
+      operationId: spam_tags
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SpamTag'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - spam
+      operationId: create_spam_tag
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpamTagCreate'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpamTag'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/spam/tags/{id}:
+    delete:
+      tags:
+      - spam
+      operationId: delete_spam_tag
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - spam
+      operationId: patch_spam_tag
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SpamTagPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpamTag'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/tokens:
+    get:
+      tags:
+      - tokens
+      operationId: token_list
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenList'
+        '401':
+          description: Unauthorized
+    post:
+      tags:
+      - tokens
+      operationId: token_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateToken'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedToken'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+  /api/v1/tokens/{id}/revoke:
+    post:
+      tags:
+      - tokens
+      operationId: token_revoke
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiToken'
+        '404':
+          description: Not Found
+  /api/v1/users:
+    get:
+      tags:
+      - users
+      operationId: users
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Users'
+        '403':
+          description: Forbidden
+      security:
+      - apiToken: []
+  /api/v1/users/{id}:
+    patch:
+      tags:
+      - users
+      operationId: update_user
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUser'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+components:
+  schemas:
+    AccountDetail:
+      allOf:
+      - $ref: '#/components/schemas/AccountSummary'
+      - type: object
+        required:
+        - has_password
+        - app_credentials
+        - lists
+        properties:
+          app_credentials:
+            type: integer
+            format: int32
+            description: App passwords and API keys the user created.
+            minimum: 0
+          created_at:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          has_password:
+            type: boolean
+            description: A primary password is set (its value is never shown).
+          lists:
+            type: array
+            items:
+              $ref: '#/components/schemas/ListRef'
+            description: Mailing lists that contain an address of this mailbox.
+    AccountKind:
+      type: string
+      enum:
+      - User
+      - Group
+    AccountSummary:
+      type: object
+      required:
+      - id
+      - email
+      - domain
+      - kind
+      - used_bytes
+      - locked
+      - aliases
+      properties:
+        aliases:
+          type: array
+          items:
+            type: string
+        description:
+          type:
+          - string
+          - 'null'
+        domain:
+          type: string
+        email:
+          type: string
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/AccountKind'
+        locked:
+          type: boolean
+          description: Sign-in and sending are disabled.
+        quota_bytes:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Disk quota in bytes; absent means unlimited.
+          minimum: 0
+        used_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+    Activation:
+      type: string
+      enum:
+      - unknown
+      - pending_reload
+      - pending_restart
+    ActivityMetrics:
+      type: object
+      description: |-
+        Native activity counters, one `MetricGroup` per counter, read by their emitted family names.
+        Each group's `sources` names the single counter summed, and `value` is `null` when the source
+        is not `ok` or the server did not emit that counter; a real zero is preserved.
+      required:
+      - imap_appended
+      - auth_success
+      - auth_failed
+      - jmap_calls
+      properties:
+        auth_failed:
+          $ref: '#/components/schemas/MetricGroup'
+          description: Failed authentication attempts (`stalwart_auth_failed_total`).
+        auth_success:
+          $ref: '#/components/schemas/MetricGroup'
+          description: Successful authentication attempts (`stalwart_auth_success_total`).
+        imap_appended:
+          $ref: '#/components/schemas/MetricGroup'
+          description: Messages appended to a mailbox over IMAP (`stalwart_message_ingest_imap_append_total`).
+        jmap_calls:
+          $ref: '#/components/schemas/MetricGroup'
+          description: JMAP method invocations (`stalwart_jmap_method_call_total`).
+    Addr:
+      type: object
+      required:
+      - email
+      properties:
+        email:
+          type: string
+        name:
+          type:
+          - string
+          - 'null'
+    ApiToken:
+      type: object
+      required:
+      - id
+      - name
+      - capabilities
+      - created_at
+      - expires_at
+      properties:
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Capability'
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        revoked_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+    Attachment:
+      type: object
+      required:
+      - blob_id
+      - type
+      - size
+      - inline
+      properties:
+        blob_id:
+          type: string
+        inline:
+          type: boolean
+          description: Referenced from the HTML body (`cid:`) rather than listed as a separate file.
+        name:
+          type:
+          - string
+          - 'null'
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        type:
+          type: string
+    AuditEntry:
+      type: object
+      required:
+      - id
+      - at
+      - actor
+      - actor_name
+      - action
+      - target
+      - details
+      - outcome
+      properties:
+        action:
+          type: string
+        actor:
+          type: string
+        actor_name:
+          type: string
+        at:
+          type: string
+          format: date-time
+        client_ip:
+          type:
+          - string
+          - 'null'
+        details: {}
+        error:
+          type:
+          - string
+          - 'null'
+        id:
+          type: integer
+          format: int64
+        outcome:
+          type: string
+        target:
+          type: string
+    AuthConfig:
+      type: object
+      required:
+      - local
+      properties:
+        local:
+          type: boolean
+          description: Local administrator sign-in is available.
+        sso:
+          type:
+          - string
+          - 'null'
+          description: SSO button label; absent when SSO is not configured.
+    AuthResult:
+      type: string
+      enum:
+      - pass
+      - fail
+      - soft-fail
+      - temp-error
+      - perm-error
+      - neutral
+      - none
+    AutoReply:
+      type: object
+      description: Automatic reply sent while the mailbox is unattended.
+      required:
+      - subject
+      - body
+      properties:
+        body:
+          type: string
+          description: Plain-text reply body.
+        end_date:
+          type:
+          - string
+          - 'null'
+          description: Last day a reply is sent, inclusive, `YYYY-MM-DD`.
+        extra_addresses:
+          type: array
+          items:
+            type: string
+          description: Addresses besides the mailbox's own that count as "to me".
+        from:
+          type:
+          - string
+          - 'null'
+          description: Reply `From`; the mailbox's own address when absent.
+        interval_days:
+          type: integer
+          format: int32
+          description: 0 replies to every message; otherwise at most one reply per N days.
+          minimum: 0
+        start_date:
+          type:
+          - string
+          - 'null'
+          description: First day a reply is sent, inclusive, `YYYY-MM-DD`.
+        subject:
+          type: string
+          description: Reply subject; `{subject}` is replaced with the original subject.
+        utc_offset:
+          type: string
+          description: |-
+            Fixed UTC offset. On API writes, omission uses the configured rules default;
+            persisted markers without an offset mean UTC, independent of configuration.
+    BlockedIpView:
+      type: object
+      required:
+      - id
+      - address
+      - reason
+      - created_at
+      - expires_at
+      properties:
+        address:
+          type: string
+        created_at:
+          type: string
+        expires_at:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+        reason:
+          type: string
+      additionalProperties: false
+    BlockedIps:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlockedIpView'
+    Branding:
+      type: object
+      description: 'The admin-facing shape: the stored values plus the defaults a reset would restore.'
+      required:
+      - settings
+      - defaults
+      properties:
+        defaults:
+          $ref: '#/components/schemas/BrandingSettings'
+          description: The built-in values, for the reset preview.
+        settings:
+          $ref: '#/components/schemas/BrandingSettings'
+    BrandingDocument:
+      type: object
+      description: |-
+        What the panel renders with: the product name, the short logo text and the two
+        colour themes, each colour already a CSS-ready literal.
+      required:
+      - product_name
+      - logo_text
+      - light
+      - dark
+      properties:
+        dark:
+          $ref: '#/components/schemas/ThemeColours'
+          description: Colours applied under the dark theme.
+        favicon_version:
+          type:
+          - string
+          - 'null'
+          description: Content fingerprint for a custom favicon, also visible before sign-in.
+        light:
+          $ref: '#/components/schemas/ThemeColours'
+          description: Colours applied under the light theme.
+        logo_text:
+          type: string
+        product_name:
+          type: string
+    BrandingFaviconUpload:
+      type: string
+      format: binary
+    BrandingSettings:
+      type: object
+      description: Writable branding values. The favicon is uploaded separately.
+      required:
+      - product_name
+      - logo_text
+      - light_primary
+      - light_accent
+      - dark_primary
+      - dark_accent
+      properties:
+        dark_accent:
+          type: string
+        dark_primary:
+          type: string
+        light_accent:
+          type: string
+        light_primary:
+          type: string
+        logo_text:
+          type: string
+        product_name:
+          type: string
+    BulkAction:
+      oneOf:
+      - type: object
+        description: Disable or restore sign-in and sending; receiving mail continues.
+        required:
+        - locked
+        - type
+        properties:
+          locked:
+            type: boolean
+          type:
+            type: string
+            enum:
+            - lock
+      - type: object
+        description: Disk quota in bytes; 0 means unlimited.
+        required:
+        - quota_bytes
+        - type
+        properties:
+          quota_bytes:
+            type: integer
+            format: int64
+            minimum: 0
+          type:
+            type: string
+            enum:
+            - quota
+      description: A write applied to every selected mailbox.
+    BulkOutcome:
+      type: string
+      enum:
+      - ok
+      - error
+    BulkRequest:
+      type: object
+      description: A write applied to every selected mailbox.
+      required:
+      - action
+      - ids
+      properties:
+        action:
+          $ref: '#/components/schemas/BulkAction'
+        ids:
+          type: array
+          items:
+            type: string
+          description: Unique mailbox ids; results come back in this order.
+    BulkResponse:
+      type: object
+      required:
+      - succeeded
+      - failed
+      - results
+      properties:
+        failed:
+          type: integer
+          format: int64
+          minimum: 0
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/BulkResult'
+        succeeded:
+          type: integer
+          format: int64
+          minimum: 0
+    BulkResult:
+      type: object
+      required:
+      - id
+      - outcome
+      properties:
+        code:
+          type:
+          - string
+          - 'null'
+          description: Stable error code (see [`AppError::code`]), never an upstream message.
+        email:
+          type:
+          - string
+          - 'null'
+          description: Address of the mailbox, when it could be read.
+        id:
+          type: string
+          description: The id from the request, so every input can be matched to its outcome.
+        outcome:
+          $ref: '#/components/schemas/BulkOutcome'
+    Capability:
+      type: string
+      description: What an operator may do.
+      enum:
+      - view-directory
+      - manage-directory
+      - read-mail
+      - manage-mail
+      - view-audit
+      - view-metrics
+      - view-spam
+      - manage-spam
+      - manage-branding
+      - view-queue
+      - manage-queue
+      - view-rules
+      - manage-rules
+      - manage-users
+      - view-server
+      - manage-server
+      - run-server-actions
+      - run-diagnostics
+    ClassifierView:
+      type: object
+      description: Native classifier training settings (`x:SpamClassifier`).
+      required:
+      - configured
+      - native_defaults
+      properties:
+        configured:
+          type: boolean
+        native_defaults:
+          $ref: '#/components/schemas/SpamClassifier'
+        settings:
+          oneOf:
+          - $ref: '#/components/schemas/SpamClassifier'
+          - type: 'null'
+    CleanupAction:
+      type: string
+      enum:
+      - move-to-trash
+      - delete-permanently
+    CleanupExecute:
+      type: object
+      required:
+      - selection
+      - fingerprint
+      properties:
+        fingerprint:
+          type: string
+        selection:
+          $ref: '#/components/schemas/CleanupSelection'
+      additionalProperties: false
+    CleanupFailure:
+      type: object
+      required:
+      - id
+      - code
+      properties:
+        code:
+          type: string
+        id:
+          type: string
+    CleanupPreview:
+      type: object
+      required:
+      - selection
+      - fingerprint
+      - count
+      - bytes
+      - matched_total
+      - has_more
+      - protected_count
+      - action
+      - limit
+      properties:
+        action:
+          $ref: '#/components/schemas/CleanupAction'
+        bytes:
+          type: integer
+          format: int64
+          description: Logical message bytes, not a claim about filesystem space reclaimed.
+          minimum: 0
+        count:
+          type: integer
+          format: int32
+          minimum: 0
+        fingerprint:
+          type: string
+        has_more:
+          type: boolean
+        limit:
+          type: integer
+          format: int32
+          minimum: 0
+        matched_total:
+          type: integer
+          format: int64
+          minimum: 0
+        protected_count:
+          type: integer
+          format: int32
+          minimum: 0
+        selection:
+          $ref: '#/components/schemas/CleanupSelection'
+    CleanupResult:
+      type: object
+      required:
+      - action
+      - succeeded_ids
+      - failed
+      - not_attempted_ids
+      properties:
+        action:
+          $ref: '#/components/schemas/CleanupAction'
+        failed:
+          type: array
+          items:
+            $ref: '#/components/schemas/CleanupFailure'
+        not_attempted_ids:
+          type: array
+          items:
+            type: string
+        succeeded_ids:
+          type: array
+          items:
+            type: string
+    CleanupSelection:
+      oneOf:
+      - type: object
+        required:
+        - folder_ids
+        - before
+        - kind
+        properties:
+          before:
+            type: string
+            format: date-time
+          folder_ids:
+            type: array
+            items:
+              type: string
+          kind:
+            type: string
+            enum:
+            - older
+      - type: object
+        required:
+        - folder_id
+        - ids
+        - kind
+        properties:
+          folder_id:
+            type: string
+          ids:
+            type: array
+            items:
+              type: string
+          kind:
+            type: string
+            enum:
+            - selected
+      - type: object
+        required:
+        - kind
+        properties:
+          kind:
+            type: string
+            enum:
+            - trash
+      description: 'No unrestricted mailbox-wide destruction: only trash can be permanently deleted.'
+    Coverage:
+      type: object
+      description: How much of the requested window the panel actually stored and whether it is usable.
+      required:
+      - sample_count
+      - expected_samples
+      - covered_seconds
+      - requested_seconds
+      - complete
+      properties:
+        complete:
+          type: boolean
+          description: '`true` only when the window is fully stored with no reset, gap or unreadable sample.'
+        covered_seconds:
+          type: integer
+          format: int64
+        expected_samples:
+          type: integer
+          format: int64
+        reason:
+          oneOf:
+          - $ref: '#/components/schemas/CoverageReason'
+            description: Why the window is not complete; `null` when `complete`.
+          - type: 'null'
+        requested_seconds:
+          type: integer
+          format: int64
+        sample_count:
+          type: integer
+          format: int64
+    CoverageReason:
+      type: string
+      description: Why a stored window is not fully trustworthy; `Coverage::reason` is `null` when complete.
+      enum:
+      - partial
+      - reset
+      - gap
+      - unavailable
+    CreateAccount:
+      type: object
+      required:
+      - email
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        email:
+          type: string
+          description: Full address of the new mailbox; its domain must exist in Stalwart.
+        password:
+          type:
+          - string
+          - 'null'
+          description: Initial password; can be set later.
+        quota_bytes:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Disk quota in bytes; absent or 0 means unlimited.
+          minimum: 0
+    CreateList:
+      type: object
+      required:
+      - email
+      - members
+      properties:
+        aliases:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Additional addresses of the list itself.
+        description:
+          type:
+          - string
+          - 'null'
+        email:
+          type: string
+          description: Full address of the new list; its domain must exist in Stalwart.
+        members:
+          type: array
+          items:
+            type: string
+          description: Initial members; an address need not exist in the directory to receive mail.
+      additionalProperties: false
+    CreateToken:
+      type: object
+      required:
+      - name
+      - capabilities
+      - expires_at
+      properties:
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Capability'
+        expires_at:
+          type: string
+          format: date-time
+        name:
+          type: string
+      additionalProperties: false
+    CreatedToken:
+      type: object
+      required:
+      - item
+      - secret
+      properties:
+        item:
+          $ref: '#/components/schemas/ApiToken'
+        secret:
+          type: string
+    Deleted:
+      type: object
+      required:
+      - removed_from_lists
+      properties:
+        removed_from_lists:
+          type: array
+          items:
+            type: string
+          description: Mailing lists the address was removed from.
+    DeliveryCondition:
+      type: object
+      description: |-
+        A finite, native-Sieve-executable condition on an incoming message.
+
+        Every present field must match (logical AND). At least one field is required. Matching uses
+        the default case-insensitive comparator over parsed header addresses; no regular expressions
+        and no substring aliases are implied.
+      properties:
+        from:
+          type:
+          - string
+          - 'null'
+          description: Exact `From` address, compared case-insensitively against the parsed address.
+        from_domain:
+          type:
+          - string
+          - 'null'
+          description: '`From` domain, compared case-insensitively against the parsed domain part.'
+        subject_contains:
+          type:
+          - string
+          - 'null'
+          description: Case-insensitive substring of the `Subject` header.
+    DeliveryRules:
+      type: object
+      description: Delivery rules of one mailbox.
+      properties:
+        auto_reply:
+          oneOf:
+          - $ref: '#/components/schemas/AutoReply'
+            description: Auto-reply; absent means the mailbox does not auto-reply.
+          - type: 'null'
+        blocked_attachment_extensions:
+          type: array
+          items:
+            type: string
+          description: |-
+            Quarantine matching filenames before forwarding or replying. Extensions have no dot.
+            Enclosed messages are quarantined too, since MIME iteration does not inspect their body.
+        condition:
+          oneOf:
+          - $ref: '#/components/schemas/DeliveryCondition'
+            description: |-
+              An optional condition on the incoming message; when present, forwarding, discard and
+              auto-reply run only for messages it matches. Quarantine is unaffected and always first.
+          - type: 'null'
+        forward_to:
+          type: array
+          items:
+            type: string
+          description: Addresses the mail is redirected to.
+        forward_window:
+          oneOf:
+          - $ref: '#/components/schemas/ForwardWindow'
+            description: An optional date window for redirects; outside it the mailbox keeps the message.
+          - type: 'null'
+        keep_copy:
+          type: boolean
+          description: Deliver to the mailbox itself as well as forwarding.
+        quarantine_spam:
+          type: boolean
+          description: Quarantine server-classified spam before delivery actions. Unclassified mail passes.
+    DiagnosticFixture:
+      type: string
+      enum:
+      - spam-basic
+      - spam-gtube
+      - dmarc-basic
+    DiagnosticsRequest:
+      type: object
+      required:
+      - fixture
+      - confirm
+      properties:
+        confirm:
+          type: boolean
+        fixture:
+          $ref: '#/components/schemas/DiagnosticFixture'
+      additionalProperties: false
+    DiagnosticsResult:
+      oneOf:
+      - type: object
+        required:
+        - fixture
+        - score
+        - result
+        - tag_count
+        - tag_scores
+        - kind
+        properties:
+          fixture:
+            $ref: '#/components/schemas/DiagnosticFixture'
+          kind:
+            type: string
+            enum:
+            - spam
+          result:
+            $ref: '#/components/schemas/SpamVerdict'
+          score:
+            type: number
+            format: double
+          tag_count:
+            type: integer
+            minimum: 0
+          tag_scores:
+            type: array
+            items:
+              type: number
+              format: double
+            description: 'Scores only: tag names and native descriptions never leave the boundary.'
+      - type: object
+        required:
+        - fixture
+        - spf_ehlo_result
+        - spf_mail_from_result
+        - ip_rev_result
+        - dkim_results
+        - dkim_pass
+        - dkim2_result
+        - dkim2_pass
+        - arc_result
+        - dmarc_result
+        - dmarc_pass
+        - dmarc_policy
+        - elapsed
+        - kind
+        properties:
+          arc_result:
+            $ref: '#/components/schemas/AuthResult'
+          dkim2_pass:
+            type: boolean
+          dkim2_result:
+            $ref: '#/components/schemas/AuthResult'
+          dkim_pass:
+            type: boolean
+          dkim_results:
+            type: array
+            items:
+              $ref: '#/components/schemas/AuthResult'
+          dmarc_pass:
+            type: boolean
+          dmarc_policy:
+            $ref: '#/components/schemas/DmarcPolicy'
+          dmarc_result:
+            $ref: '#/components/schemas/AuthResult'
+          elapsed:
+            type: integer
+            format: int64
+            description: Native elapsed duration in milliseconds.
+            minimum: 0
+          fixture:
+            $ref: '#/components/schemas/DiagnosticFixture'
+          ip_rev_result:
+            $ref: '#/components/schemas/AuthResult'
+          kind:
+            type: string
+            enum:
+            - dmarc
+          spf_ehlo_result:
+            $ref: '#/components/schemas/AuthResult'
+          spf_mail_from_result:
+            $ref: '#/components/schemas/AuthResult'
+    DmarcPolicy:
+      type: string
+      enum:
+      - none
+      - quarantine
+      - reject
+      - unspecified
+    DnsblServer:
+      type: object
+      description: One native DNSBL server (`x:SpamDnsblServer` union).
+      required:
+      - id
+      - kind
+      - name
+      - enable
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        enable:
+          type: boolean
+        id:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        tag:
+          oneOf:
+          - $ref: '#/components/schemas/SpamExpression'
+          - type: 'null'
+        zone:
+          oneOf:
+          - $ref: '#/components/schemas/SpamExpression'
+          - type: 'null'
+    DnsblServerCreate:
+      type: object
+      required:
+      - kind
+      - name
+      - enable
+      - zone
+      - tag
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        enable:
+          type: boolean
+        kind:
+          $ref: '#/components/schemas/SpamRuleKind'
+        name:
+          type: string
+        tag:
+          $ref: '#/components/schemas/SpamExpression'
+        zone:
+          $ref: '#/components/schemas/SpamExpression'
+      additionalProperties: false
+    DnsblServerPatch:
+      type: object
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        enable:
+          type: boolean
+        tag:
+          $ref: '#/components/schemas/SpamExpression'
+        zone:
+          $ref: '#/components/schemas/SpamExpression'
+      additionalProperties: false
+    DnsblSettings:
+      type: object
+      description: Query-limit settings of `x:SpamDnsblSettings`.
+      required:
+      - ip
+      - domain
+      - email
+      - url
+      properties:
+        domain:
+          type: integer
+          format: int64
+          description: Maximum DNSBL checks for domain names.
+          minimum: 0
+        email:
+          type: integer
+          format: int64
+          description: Maximum DNSBL checks for E-mail addresses.
+          minimum: 0
+        ip:
+          type: integer
+          format: int64
+          description: Maximum DNSBL checks for IP addresses.
+          minimum: 0
+        url:
+          type: integer
+          format: int64
+          description: Maximum DNSBL checks for URLs.
+          minimum: 0
+    DnsblSettingsPatch:
+      type: object
+      properties:
+        domain:
+          type: integer
+          format: int64
+          minimum: 1
+        email:
+          type: integer
+          format: int64
+          minimum: 1
+        ip:
+          type: integer
+          format: int64
+          minimum: 1
+        url:
+          type: integer
+          format: int64
+          minimum: 1
+      additionalProperties: false
+    DnsblView:
+      type: object
+      description: DNSBL query limits and the list of DNSBL servers.
+      required:
+      - configured
+      - servers
+      - native_defaults
+      properties:
+        configured:
+          type: boolean
+          description: The server holds explicit `x:SpamDnsblSettings`; `settings` is then `Some`.
+        native_defaults:
+          $ref: '#/components/schemas/DnsblSettings'
+        servers:
+          type: array
+          items:
+            $ref: '#/components/schemas/DnsblServer'
+        settings:
+          oneOf:
+          - $ref: '#/components/schemas/DnsblSettings'
+          - type: 'null'
+    Domain:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ErrorBody:
+      type: object
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          description: Stable machine code, e.g. `address.taken`.
+        message:
+          type: string
+          description: English description for logs and API clients.
+    FileExtension:
+      type: object
+      description: One native file-extension rule (`x:SpamFileExtension`).
+      required:
+      - id
+      - extension
+      - is_bad
+      - is_archive
+      - is_nz
+      - content_types
+      properties:
+        content_types:
+          type: array
+          items:
+            type: string
+        extension:
+          type: string
+        id:
+          type: string
+        is_archive:
+          type: boolean
+        is_bad:
+          type: boolean
+        is_nz:
+          type: boolean
+    FileExtensionCreate:
+      type: object
+      required:
+      - extension
+      - content_types
+      - is_bad
+      - is_archive
+      - is_nz
+      properties:
+        content_types:
+          type: array
+          items:
+            type: string
+        extension:
+          type: string
+        is_archive:
+          type: boolean
+        is_bad:
+          type: boolean
+        is_nz:
+          type: boolean
+      additionalProperties: false
+    FileExtensionPatch:
+      type: object
+      properties:
+        content_types:
+          type: array
+          items:
+            type: string
+        is_archive:
+          type: boolean
+        is_bad:
+          type: boolean
+        is_nz:
+          type: boolean
+      additionalProperties: false
+    Folder:
+      type: object
+      required:
+      - id
+      - name
+      - total
+      - unread
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        parent_id:
+          type:
+          - string
+          - 'null'
+        role:
+          type:
+          - string
+          - 'null'
+          description: JMAP role such as `inbox` or `sent`, when Stalwart assigns one.
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+        unread:
+          type: integer
+          format: int32
+          minimum: 0
+    ForwardWindow:
+      type: object
+      description: Inclusive calendar dates in a fixed UTC offset; at least one bound is required.
+      properties:
+        end_date:
+          type:
+          - string
+          - 'null'
+        start_date:
+          type:
+          - string
+          - 'null'
+        utc_offset:
+          type: string
+          description: |-
+            Fixed UTC offset. On API writes, omission uses the configured rules default;
+            persisted markers without an offset mean UTC, independent of configuration.
+    FtrlParameters:
+      type: object
+      required:
+      - alpha
+      - beta
+      - l1_ratio
+      - l2_ratio
+      - num_features
+      properties:
+        alpha:
+          type: number
+          format: double
+        beta:
+          type: number
+          format: double
+        l1_ratio:
+          type: number
+          format: double
+        l2_ratio:
+          type: number
+          format: double
+        num_features:
+          $ref: '#/components/schemas/ModelSize'
+      additionalProperties: false
+    Health:
+      type: object
+      required:
+      - database
+      - stalwart
+      properties:
+        database:
+          type: boolean
+        stalwart:
+          type: boolean
+    HttpSettings:
+      type: object
+      properties:
+        rateLimitAnonymous:
+          oneOf:
+          - $ref: '#/components/schemas/Rate'
+          - type: 'null'
+        rateLimitAuthenticated:
+          oneOf:
+          - $ref: '#/components/schemas/Rate'
+          - type: 'null'
+      additionalProperties: false
+    ImapSettings:
+      type: object
+      properties:
+        anonymousTimeout:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        authenticatedTimeout:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        idleTimeout:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        maxConcurrentConnections:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        maxRequestSize:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        rateLimit:
+          oneOf:
+          - $ref: '#/components/schemas/Rate'
+          - type: 'null'
+      additionalProperties: false
+    JmapSettings:
+      type: object
+      properties:
+        maxConcurrentRequests:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        maxConcurrentUploads:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        maxMethodCalls:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        maxRequestSize:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        maxUploadSize:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    ListAdmissionView:
+      type: object
+      required:
+      - policy
+      - revision
+      - configured
+      - inherited_from
+      properties:
+        configured:
+          type: boolean
+        inherited_from:
+          type: array
+          items:
+            type: string
+        policy:
+          $ref: '#/components/schemas/SenderPolicy'
+        reload_warning_count:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: Number of native reload warnings, present only after a successful save.
+          minimum: 0
+        revision:
+          type: string
+    ListDetail:
+      allOf:
+      - $ref: '#/components/schemas/ListSummary'
+      - type: object
+        required:
+        - members
+        properties:
+          members:
+            type: array
+            items:
+              $ref: '#/components/schemas/ListMember'
+          reload_warning_count:
+            type:
+            - integer
+            - 'null'
+            format: int32
+            description: Number of native reload warnings, present only after a coverage-changing update.
+            minimum: 0
+    ListMember:
+      type: object
+      required:
+      - address
+      - kind
+      properties:
+        address:
+          type: string
+        kind:
+          $ref: '#/components/schemas/MemberKind'
+    ListRef:
+      type: object
+      required:
+      - id
+      - email
+      properties:
+        email:
+          type: string
+        id:
+          type: string
+    ListSummary:
+      type: object
+      required:
+      - id
+      - email
+      - domain
+      - member_count
+      - aliases
+      properties:
+        aliases:
+          type: array
+          items:
+            type: string
+        description:
+          type:
+          - string
+          - 'null'
+        domain:
+          type: string
+        email:
+          type: string
+        id:
+          type: string
+        member_count:
+          type: integer
+          format: int32
+          minimum: 0
+    ListenerProtocol:
+      type: string
+      enum:
+      - smtp
+      - lmtp
+      - http
+      - imap
+      - pop3
+      - manageSieve
+    ListenerView:
+      type: object
+      required:
+      - protocol
+      - bindings
+      - use_tls
+      - implicit_tls
+      properties:
+        bindings:
+          type: array
+          items:
+            type: string
+        implicit_tls:
+          type: boolean
+        max_connections:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        protocol:
+          $ref: '#/components/schemas/ListenerProtocol'
+        use_tls:
+          type: boolean
+    LlmView:
+      type: object
+      description: Single-model response shape; stock `SpamAi` model tiers cannot be projected into it.
+      required:
+      - configured
+      - enabled
+      properties:
+        configured:
+          type: boolean
+        enabled:
+          type: boolean
+        model_id:
+          type:
+          - string
+          - 'null'
+        model_name:
+          type:
+          - string
+          - 'null'
+    LogDetail:
+      type: object
+      required:
+      - key
+      - value
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    LogEntry:
+      type: object
+      required:
+      - id
+      - timestamp
+      - level
+      - code
+      - category
+      - details
+      - details_omitted
+      properties:
+        category:
+          type: string
+        code:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogDetail'
+        details_omitted:
+          type: boolean
+        id:
+          type: string
+        level:
+          $ref: '#/components/schemas/LogLevel'
+        timestamp:
+          type: string
+    LogEvent:
+      type: string
+      enum:
+      - auth
+      - security
+      - delivery
+      - smtp
+      - imap
+      - http
+      - pop3
+      - managesieve
+      - jmap
+      - message-ingest
+      - spam
+      - queue
+      - message-ingest-spam
+      - message-ingest-ham
+      - smtp-dkim-fail
+      - smtp-dkim2-fail
+      - smtp-dmarc-fail
+      - smtp-spf-ehlo-fail
+      - smtp-spf-from-fail
+      - smtp-iprev-fail
+      - spam-classify
+      - spam-dnsbl-error
+      - spam-pyzor-error
+    LogLevel:
+      type: string
+      enum:
+      - error
+      - warn
+      - info
+      - debug
+      - trace
+    LoginRequest:
+      type: object
+      required:
+      - username
+      - password
+      properties:
+        password:
+          type: string
+        username:
+          type: string
+    LogsRequest:
+      type: object
+      properties:
+        cursor:
+          type:
+          - string
+          - 'null'
+          description: Last native log identifier of the previous page; not a numeric offset.
+        event:
+          oneOf:
+          - $ref: '#/components/schemas/LogEvent'
+            description: Allowlisted native event selector applied before pagination.
+          - type: 'null'
+        limit:
+          type: integer
+          format: int32
+          description: Page size, from 1 through 100.
+          minimum: 0
+      additionalProperties: false
+    LogsResult:
+      type: object
+      required:
+      - available
+      - pagination_limited
+      - entries
+      properties:
+        available:
+          type: boolean
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/LogEntry'
+        next_cursor:
+          type:
+          - string
+          - 'null'
+        pagination_limited:
+          type: boolean
+          description: Native zero anchors restart enumeration; a full page ending at zero cannot continue safely.
+    Me:
+      type: object
+      description: |-
+        Explicit capability flags for the signed-in operator. The UI gates on these names, so they
+        stay as flat booleans rather than a set that would change the wire shape.
+      required:
+      - user_id
+      - login
+      - name
+      - role
+      - csrf_token
+      - can_manage
+      - can_read_mail
+      - can_manage_mail
+      - can_view_audit
+      - can_view_metrics
+      - can_view_spam
+      - can_manage_spam
+      - can_manage_branding
+      - can_view_queue
+      - can_manage_queue
+      - can_view_rules
+      - can_manage_rules
+      - can_manage_users
+      - can_view_server
+      - can_manage_server
+      - can_run_server_actions
+      - can_run_diagnostics
+      properties:
+        can_manage:
+          type: boolean
+        can_manage_branding:
+          type: boolean
+        can_manage_mail:
+          type: boolean
+        can_manage_queue:
+          type: boolean
+        can_manage_rules:
+          type: boolean
+        can_manage_server:
+          type: boolean
+        can_manage_spam:
+          type: boolean
+        can_manage_users:
+          type: boolean
+        can_read_mail:
+          type: boolean
+        can_run_diagnostics:
+          type: boolean
+        can_run_server_actions:
+          type: boolean
+        can_view_audit:
+          type: boolean
+        can_view_metrics:
+          type: boolean
+          description: Aggregate metrics and reports; not secret, so every signed-in role has it.
+        can_view_queue:
+          type: boolean
+        can_view_rules:
+          type: boolean
+        can_view_server:
+          type: boolean
+        can_view_spam:
+          type: boolean
+        csrf_token:
+          type: string
+          description: Send in the `X-CSRF-Token` header with state-changing requests.
+        login:
+          type: string
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        user_id:
+          type: integer
+          format: int64
+    MemberKind:
+      type: string
+      description: Who owns a member address.
+      enum:
+      - mailbox
+      - list
+      - external
+    Message:
+      allOf:
+      - $ref: '#/components/schemas/MessageSummary'
+      - type: object
+        required:
+        - cc
+        - reply_to
+        - attachments
+        - blob_id
+        properties:
+          attachments:
+            type: array
+            items:
+              $ref: '#/components/schemas/Attachment'
+          blob_id:
+            type: string
+            description: Blob of the raw RFC 5322 message, downloadable at `/messages/{id}/raw`.
+          cc:
+            type: array
+            items:
+              $ref: '#/components/schemas/Addr'
+          html_body:
+            type:
+            - string
+            - 'null'
+            description: Sanitized; see `crate::html`.
+          reply_to:
+            type: array
+            items:
+              $ref: '#/components/schemas/Addr'
+          sent_at:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          text_body:
+            type:
+            - string
+            - 'null'
+    MessageSummary:
+      type: object
+      required:
+      - id
+      - from
+      - to
+      - received_at
+      - size
+      - seen
+      - has_attachment
+      properties:
+        from:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addr'
+        has_attachment:
+          type: boolean
+        id:
+          type: string
+        preview:
+          type:
+          - string
+          - 'null'
+        received_at:
+          type: string
+          format: date-time
+        seen:
+          type: boolean
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        subject:
+          type:
+          - string
+          - 'null'
+        to:
+          type: array
+          items:
+            $ref: '#/components/schemas/Addr'
+    MetricGroup:
+      type: object
+      description: |-
+        A group of raw counters summed into one `value`; `value` is `null` when the source is not ok or
+        none of the group's counters appeared in the exposition (an absent group is unknown, not zero).
+      required:
+      - sources
+      properties:
+        sources:
+          type: array
+          items:
+            type: string
+          description: Raw Prometheus counters summed into `value`; counts of events, not unique messages.
+        value:
+          type:
+          - number
+          - 'null'
+          format: double
+    ModelSize:
+      type: string
+      description: Native feature count is an enum, not an arbitrary exponent.
+      enum:
+      - '16'
+      - '17'
+      - '18'
+      - '19'
+      - '20'
+      - '21'
+      - '22'
+      - '23'
+      - '24'
+      - '25'
+      - '26'
+      - '27'
+      - '28'
+    NumericChange:
+      type: object
+      description: Replacing a nonliteral default requires an explicit, per-field acknowledgement.
+      required:
+      - value
+      properties:
+        replaceComplex:
+          type: boolean
+        value:
+          type: integer
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    NumericFallback:
+      type: object
+      required:
+      - conditional
+      - complex
+      properties:
+        complex:
+          type: boolean
+        conditional:
+          type: boolean
+        value:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    Overview:
+      type: object
+      description: Current snapshot summary.
+      required:
+      - polled_at
+      - source_state
+      - delivered
+      - failed
+      - spam
+      - blocked
+      - server
+      - activity
+      properties:
+        activity:
+          $ref: '#/components/schemas/ActivityMetrics'
+          description: Native activity counters; each group is unknown (`null`) when absent or the source is not ok.
+        blocked:
+          $ref: '#/components/schemas/MetricGroup'
+        delivered:
+          $ref: '#/components/schemas/MetricGroup'
+        failed:
+          $ref: '#/components/schemas/MetricGroup'
+        polled_at:
+          type: string
+          format: date-time
+          description: When the panel polled the source (never a server-start notion).
+        queue_total:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Messages waiting for delivery, from `x:QueuedMessage/query`; `null` when unreachable.
+          minimum: 0
+        server:
+          $ref: '#/components/schemas/ServerMetrics'
+          description: Native server gauges; every field is unknown (`null`) when the source is not ok.
+        source_state:
+          $ref: '#/components/schemas/SourceState'
+        spam:
+          $ref: '#/components/schemas/MetricGroup'
+    Page_AccountSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - email
+            - domain
+            - kind
+            - used_bytes
+            - locked
+            - aliases
+            properties:
+              aliases:
+                type: array
+                items:
+                  type: string
+              description:
+                type:
+                - string
+                - 'null'
+              domain:
+                type: string
+              email:
+                type: string
+              id:
+                type: string
+              kind:
+                $ref: '#/components/schemas/AccountKind'
+              locked:
+                type: boolean
+                description: Sign-in and sending are disabled.
+              quota_bytes:
+                type:
+                - integer
+                - 'null'
+                format: int64
+                description: Disk quota in bytes; absent means unlimited.
+                minimum: 0
+              used_bytes:
+                type: integer
+                format: int64
+                minimum: 0
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    Page_AuditEntry:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - at
+            - actor
+            - actor_name
+            - action
+            - target
+            - details
+            - outcome
+            properties:
+              action:
+                type: string
+              actor:
+                type: string
+              actor_name:
+                type: string
+              at:
+                type: string
+                format: date-time
+              client_ip:
+                type:
+                - string
+                - 'null'
+              details: {}
+              error:
+                type:
+                - string
+                - 'null'
+              id:
+                type: integer
+                format: int64
+              outcome:
+                type: string
+              target:
+                type: string
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    Page_ListSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - email
+            - domain
+            - member_count
+            - aliases
+            properties:
+              aliases:
+                type: array
+                items:
+                  type: string
+              description:
+                type:
+                - string
+                - 'null'
+              domain:
+                type: string
+              email:
+                type: string
+              id:
+                type: string
+              member_count:
+                type: integer
+                format: int32
+                minimum: 0
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    Page_MessageSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - from
+            - to
+            - received_at
+            - size
+            - seen
+            - has_attachment
+            properties:
+              from:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Addr'
+              has_attachment:
+                type: boolean
+              id:
+                type: string
+              preview:
+                type:
+                - string
+                - 'null'
+              received_at:
+                type: string
+                format: date-time
+              seen:
+                type: boolean
+              size:
+                type: integer
+                format: int64
+                minimum: 0
+              subject:
+                type:
+                - string
+                - 'null'
+              to:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Addr'
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    Page_QueuedSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - sender
+            - recipients
+            - size
+            - status
+            properties:
+              created_at:
+                type:
+                - string
+                - 'null'
+                format: date-time
+              id:
+                type: string
+              next_retry:
+                type:
+                - string
+                - 'null'
+                format: date-time
+                description: When the next delivery attempt is scheduled for the message.
+              recipients:
+                type: array
+                items:
+                  type: string
+                description: Envelope recipients, lower-cased and sorted.
+              sender:
+                type: string
+              size:
+                type: integer
+                format: int64
+                minimum: 0
+              status:
+                $ref: '#/components/schemas/QueueStatus'
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    PyzorView:
+      type: object
+      description: Native Pyzor settings (`x:SpamPyzor`).
+      required:
+      - configured
+      - native_defaults
+      properties:
+        configured:
+          type: boolean
+        native_defaults:
+          $ref: '#/components/schemas/SpamPyzor'
+        settings:
+          oneOf:
+          - $ref: '#/components/schemas/SpamPyzor'
+          - type: 'null'
+    QueueStatus:
+      type: string
+      description: Overall delivery state derived from the recipients' statuses.
+      enum:
+      - scheduled
+      - temporary_failure
+      - permanent_failure
+      - mixed
+      - completed
+    QueuedDetail:
+      allOf:
+      - $ref: '#/components/schemas/QueuedSummary'
+      - type: object
+        required:
+        - recipients_detail
+        properties:
+          received_from_ip:
+            type:
+            - string
+            - 'null'
+          recipients_detail:
+            type: array
+            items:
+              $ref: '#/components/schemas/QueuedRecipient'
+    QueuedRecipient:
+      type: object
+      required:
+      - address
+      - status
+      - retry_count
+      properties:
+        address:
+          type: string
+        expires_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        message:
+          type:
+          - string
+          - 'null'
+          description: '`errorMessage` of a failure, otherwise `responseMessage` of the server.'
+        next_retry:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When this recipient's next delivery attempt is due.
+        response_code:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          minimum: 0
+        retry_count:
+          type: integer
+          format: int32
+          minimum: 0
+        status:
+          type: string
+    QueuedSummary:
+      type: object
+      required:
+      - id
+      - sender
+      - recipients
+      - size
+      - status
+      properties:
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        id:
+          type: string
+        next_retry:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: When the next delivery attempt is scheduled for the message.
+        recipients:
+          type: array
+          items:
+            type: string
+          description: Envelope recipients, lower-cased and sorted.
+        sender:
+          type: string
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/QueueStatus'
+    Rate:
+      type: object
+      required:
+      - count
+      - period
+      properties:
+        count:
+          type: integer
+          format: int64
+          minimum: 0
+        period:
+          type: integer
+          format: int64
+          description: Milliseconds, not seconds.
+          minimum: 0
+      additionalProperties: false
+    Report:
+      type: object
+      required:
+      - kind
+      - source_state
+      - categories
+      properties:
+        categories:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportCategory'
+        kind:
+          type: string
+        queue_total:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 'Present only for the `queue` report: native queued-message total.'
+          minimum: 0
+        source_state:
+          $ref: '#/components/schemas/SourceState'
+    ReportCategory:
+      type: object
+      required:
+      - name
+      - sources
+      properties:
+        name:
+          type: string
+        sources:
+          type: array
+          items:
+            type: string
+        value:
+          type:
+          - number
+          - 'null'
+          format: double
+    RetentionSettings:
+      type: object
+      properties:
+        archiveDeletedAccountsFor:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        archiveDeletedItemsFor:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        expungeSchedulingInboxAfter:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        expungeShareNotifyAfter:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        expungeSubmissionsAfter:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        expungeTrashAfter:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        holdMetricsFor:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        holdMtaReportsFor:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        holdTracesFor:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        maxChangesHistory:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    Role:
+      type: string
+      description: One application-owned grant per persistent identity. SSO groups only admit sign-in.
+      enum:
+      - observer
+      - operator
+      - mail-support
+      - server-admin
+      - admin
+    RoleDefinition:
+      type: object
+      required:
+      - role
+      - capabilities
+      properties:
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/Capability'
+        role:
+          $ref: '#/components/schemas/Role'
+    RulesView:
+      type: object
+      description: The rules of a mailbox and whether the panel manages its active script.
+      required:
+      - default_utc_offset
+      - managed
+      properties:
+        default_utc_offset:
+          type: string
+          description: Fixed UTC offset for newly created date windows; existing rules retain their own offset.
+        managed:
+          type: boolean
+          description: The active script belongs to the panel (or there is none).
+        other_active_script:
+          type:
+          - string
+          - 'null'
+          description: Name of the active script the panel does not own, if any.
+        rules:
+          oneOf:
+          - $ref: '#/components/schemas/DeliveryRules'
+            description: The panel's model; absent when there is none or another script is active.
+          - type: 'null'
+        script:
+          type:
+          - string
+          - 'null'
+          description: Text of that script, to show it read-only.
+    SaveResult:
+      type: object
+      required:
+      - saved
+      - settings
+      - activation
+      properties:
+        activation:
+          $ref: '#/components/schemas/Activation'
+        saved:
+          type: boolean
+        settings:
+          $ref: '#/components/schemas/SettingsSection'
+    SenderPolicy:
+      oneOf:
+      - type: object
+        required:
+        - allow
+        - deny
+        - mode
+        properties:
+          allow:
+            type: array
+            items:
+              type: string
+          deny:
+            type: array
+            items:
+              type: string
+          mode:
+            type: string
+            enum:
+            - open
+      - type: object
+        required:
+        - allow
+        - deny
+        - mode
+        properties:
+          allow:
+            type: array
+            items:
+              type: string
+          deny:
+            type: array
+            items:
+              type: string
+          mode:
+            type: string
+            enum:
+            - authenticated
+    Series:
+      type: object
+      required:
+      - window
+      - from
+      - to
+      - expected_interval_seconds
+      - points
+      - coverage
+      properties:
+        coverage:
+          $ref: '#/components/schemas/Coverage'
+        expected_interval_seconds:
+          type: integer
+          format: int32
+        from:
+          type: string
+          format: date-time
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeriesPoint'
+        to:
+          type: string
+          format: date-time
+        window:
+          type: string
+    SeriesPoint:
+      type: object
+      description: One stored sample point; counters are cumulative and reset with the server process.
+      required:
+      - polled_at
+      - source_state
+      - reset_detected
+      - gap_detected
+      properties:
+        auth_failed:
+          type:
+          - number
+          - 'null'
+          format: double
+        auth_success:
+          type:
+          - number
+          - 'null'
+          format: double
+        blocked:
+          type:
+          - number
+          - 'null'
+          format: double
+        delivered:
+          type:
+          - number
+          - 'null'
+          format: double
+        gap_detected:
+          type: boolean
+          description: More than two scrape intervals elapsed before this sample.
+        imap_appended:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: Cumulative counters, `null` when the sample could not read the source.
+        jmap_calls:
+          type:
+          - number
+          - 'null'
+          format: double
+        memory_bytes:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: Gauges carried by the stored sample, `null` when absent or the source was not ok.
+        polled_at:
+          type: string
+          format: date-time
+        reset_detected:
+          type: boolean
+          description: A counter in this sample decreased since the previous sample (the server restarted).
+        source_state:
+          $ref: '#/components/schemas/SourceState'
+        spam:
+          type:
+          - number
+          - 'null'
+          format: double
+    ServerAction:
+      type: string
+      description: Only these eight create-only actions are exposed; application updates are excluded.
+      enum:
+      - reload-settings
+      - reload-tls-certificates
+      - reload-lookup-stores
+      - reload-blocked-ips
+      - invalidate-caches
+      - invalidate-negative-caches
+      - pause-mta-queue
+      - resume-mta-queue
+    ServerActionRequest:
+      type: object
+      required:
+      - action
+      - confirm
+      properties:
+        action:
+          $ref: '#/components/schemas/ServerAction'
+        confirm:
+          type: boolean
+      additionalProperties: false
+    ServerActionResult:
+      type: object
+      required:
+      - action
+      - acknowledged
+      properties:
+        acknowledged:
+          type: boolean
+        action:
+          $ref: '#/components/schemas/ServerAction'
+    ServerMetrics:
+      type: object
+      description: |-
+        Native server gauges read by their emitted family names. Every field is `null` when the
+        source is not `ok` or the gauge was absent from the exposition — an unknown gauge is never a
+        fabricated zero. A gauge that the server genuinely emitted as `0` (no active connection) is
+        kept as `Some(0.0)`.
+      properties:
+        delivery_connections:
+          type:
+          - number
+          - 'null'
+          format: double
+        domains:
+          type:
+          - number
+          - 'null'
+          format: double
+        http_connections:
+          type:
+          - number
+          - 'null'
+          format: double
+        imap_connections:
+          type:
+          - number
+          - 'null'
+          format: double
+        memory_bytes:
+          type:
+          - number
+          - 'null'
+          format: double
+        pop3_connections:
+          type:
+          - number
+          - 'null'
+          format: double
+        sieve_connections:
+          type:
+          - number
+          - 'null'
+          format: double
+        smtp_connections:
+          type:
+          - number
+          - 'null'
+          format: double
+        users:
+          type:
+          - number
+          - 'null'
+          format: double
+    SetListAdmission:
+      type: object
+      required:
+      - policy
+      - revision
+      - confirm
+      properties:
+        confirm:
+          type: boolean
+        policy:
+          $ref: '#/components/schemas/SenderPolicy'
+        revision:
+          type: string
+      additionalProperties: false
+    SetLock:
+      type: object
+      required:
+      - locked
+      properties:
+        locked:
+          type: boolean
+          description: true disables sign-in and sending; receiving continues.
+    SetPassword:
+      type: object
+      required:
+      - password
+      properties:
+        password:
+          type: string
+    SettingsPatch:
+      oneOf:
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/JmapSettings'
+          section:
+            type: string
+            enum:
+            - jmap
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/ImapSettings'
+          section:
+            type: string
+            enum:
+            - imap
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/HttpSettings'
+          section:
+            type: string
+            enum:
+            - http
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/RetentionSettings'
+          section:
+            type: string
+            enum:
+            - retention
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SmtpSessionChanges'
+          section:
+            type: string
+            enum:
+            - smtp-session
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SmtpDataChanges'
+          section:
+            type: string
+            enum:
+            - smtp-data
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SmtpRcptChanges'
+          section:
+            type: string
+            enum:
+            - smtp-rcpt
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SystemChanges'
+          section:
+            type: string
+            enum:
+            - system
+      description: Exactly one native object per request; omitted properties remain untouched.
+    SettingsSection:
+      oneOf:
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/JmapSettings'
+          section:
+            type: string
+            enum:
+            - jmap
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/ImapSettings'
+          section:
+            type: string
+            enum:
+            - imap
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/HttpSettings'
+          section:
+            type: string
+            enum:
+            - http
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/RetentionSettings'
+          section:
+            type: string
+            enum:
+            - retention
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SmtpSessionSettings'
+          section:
+            type: string
+            enum:
+            - smtp-session
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SmtpDataSettings'
+          section:
+            type: string
+            enum:
+            - smtp-data
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SmtpRcptSettings'
+          section:
+            type: string
+            enum:
+            - smtp-rcpt
+      - type: object
+        required:
+        - changes
+        - section
+        properties:
+          changes:
+            $ref: '#/components/schemas/SystemSettings'
+          section:
+            type: string
+            enum:
+            - system
+    SettingsView:
+      type: object
+      required:
+      - settings
+      - activation
+      - listeners
+      properties:
+        activation:
+          $ref: '#/components/schemas/Activation'
+        listeners:
+          type: array
+          items:
+            $ref: '#/components/schemas/ListenerView'
+          description: Registry configuration, not an observation of running sockets.
+        settings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SettingsSection'
+    SmtpDataChanges:
+      type: object
+      properties:
+        maxMessageSize:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+        maxMessages:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+        maxReceivedHeaders:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+      additionalProperties: false
+    SmtpDataSettings:
+      type: object
+      required:
+      - maxMessages
+      - maxReceivedHeaders
+      - maxMessageSize
+      properties:
+        maxMessageSize:
+          $ref: '#/components/schemas/NumericFallback'
+        maxMessages:
+          $ref: '#/components/schemas/NumericFallback'
+        maxReceivedHeaders:
+          $ref: '#/components/schemas/NumericFallback'
+      additionalProperties: false
+    SmtpRcptChanges:
+      type: object
+      properties:
+        maxFailures:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+        maxRecipients:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+        waitOnFail:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+      additionalProperties: false
+    SmtpRcptSettings:
+      type: object
+      required:
+      - maxFailures
+      - waitOnFail
+      - maxRecipients
+      properties:
+        maxFailures:
+          $ref: '#/components/schemas/NumericFallback'
+        maxRecipients:
+          $ref: '#/components/schemas/NumericFallback'
+        waitOnFail:
+          $ref: '#/components/schemas/NumericFallback'
+      additionalProperties: false
+    SmtpSessionChanges:
+      type: object
+      properties:
+        idleTimeout:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+        maxDuration:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+        transferLimit:
+          oneOf:
+          - $ref: '#/components/schemas/NumericChange'
+          - type: 'null'
+      additionalProperties: false
+    SmtpSessionSettings:
+      type: object
+      required:
+      - maxDuration
+      - idleTimeout
+      - transferLimit
+      properties:
+        idleTimeout:
+          $ref: '#/components/schemas/NumericFallback'
+        maxDuration:
+          $ref: '#/components/schemas/NumericFallback'
+        transferLimit:
+          $ref: '#/components/schemas/NumericFallback'
+      additionalProperties: false
+    SortDirection:
+      type: string
+      description: Which end of a sorted column comes first.
+      enum:
+      - asc
+      - desc
+    SourceState:
+      oneOf:
+      - type: object
+        description: The scrape succeeded and the counters below are the server's own.
+        required:
+        - state
+        properties:
+          state:
+            type: string
+            enum:
+            - ok
+      - type: object
+        description: The endpoint could not be read (connection, timeout, non-success status).
+        required:
+        - reason
+        - state
+        properties:
+          reason:
+            type: string
+          state:
+            type: string
+            enum:
+            - unavailable
+      - type: object
+        description: Stalwart rejected the configured credentials.
+        required:
+        - state
+        properties:
+          state:
+            type: string
+            enum:
+            - auth_failed
+      - type: object
+        description: Stalwart has no Prometheus endpoint enabled (HTTP 404).
+        required:
+        - state
+        properties:
+          state:
+            type: string
+            enum:
+            - disabled
+      description: State of the Prometheus source, carried through the API instead of a numeric placeholder.
+    SpamClassifier:
+      type: object
+      description: Training and auto-learning settings of `x:SpamClassifier`.
+      required:
+      - model
+      - hold_samples_for_ms
+      - reservoir_capacity
+      - min_ham_samples
+      - min_spam_samples
+      - learn_ham_from_card
+      - learn_ham_from_reply
+      - learn_spam_from_traps
+      - learn_spam_from_rbl_hits
+      properties:
+        hold_samples_for_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        learn_ham_from_card:
+          type: boolean
+        learn_ham_from_reply:
+          type: boolean
+        learn_spam_from_rbl_hits:
+          type: integer
+          format: int64
+          minimum: 0
+        learn_spam_from_traps:
+          type: boolean
+        min_ham_samples:
+          type: integer
+          format: int64
+          minimum: 0
+        min_spam_samples:
+          type: integer
+          format: int64
+          minimum: 0
+        model:
+          $ref: '#/components/schemas/SpamClassifierModel'
+        reservoir_capacity:
+          type: integer
+          format: int64
+          minimum: 0
+        train_frequency_ms:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+    SpamClassifierModel:
+      oneOf:
+      - type: object
+        required:
+        - kind
+        properties:
+          kind:
+            type: string
+            enum:
+            - Disabled
+      - type: object
+        required:
+        - parameters
+        - feature_l2_normalize
+        - feature_log_scale
+        - kind
+        properties:
+          feature_l2_normalize:
+            type: boolean
+          feature_log_scale:
+            type: boolean
+          kind:
+            type: string
+            enum:
+            - FtrlFh
+          parameters:
+            $ref: '#/components/schemas/FtrlParameters'
+      - type: object
+        required:
+        - parameters
+        - indicator_parameters
+        - feature_l2_normalize
+        - feature_log_scale
+        - kind
+        properties:
+          feature_l2_normalize:
+            type: boolean
+          feature_log_scale:
+            type: boolean
+          indicator_parameters:
+            $ref: '#/components/schemas/FtrlParameters'
+          kind:
+            type: string
+            enum:
+            - FtrlCcfh
+          parameters:
+            $ref: '#/components/schemas/FtrlParameters'
+    SpamClassifierPatch:
+      type: object
+      properties:
+        hold_samples_for_ms:
+          type: integer
+          format: int64
+          minimum: 0
+        learn_ham_from_card:
+          type: boolean
+        learn_ham_from_reply:
+          type: boolean
+        learn_spam_from_rbl_hits:
+          type: integer
+          format: int64
+          maximum: 100
+          minimum: 0
+        learn_spam_from_traps:
+          type: boolean
+        min_ham_samples:
+          type: integer
+          format: int64
+          maximum: 10000
+          minimum: 1
+        min_spam_samples:
+          type: integer
+          format: int64
+          maximum: 10000
+          minimum: 1
+        model:
+          $ref: '#/components/schemas/SpamClassifierModel'
+        reservoir_capacity:
+          type: integer
+          format: int64
+          maximum: 100000
+          minimum: 100
+        train_frequency_ms:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    SpamExpression:
+      type: object
+      description: The native expression's ordered branches and fallback, without evaluating it in the panel.
+      required:
+      - branches
+      - otherwise
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpamExpressionBranch'
+        otherwise:
+          type: string
+      additionalProperties: false
+    SpamExpressionBranch:
+      type: object
+      description: A native expression branch, kept in evaluation order.
+      required:
+      - condition
+      - value
+      properties:
+        condition:
+          type: string
+        value:
+          type: string
+      additionalProperties: false
+    SpamPyzor:
+      type: object
+      description: Settings of `x:SpamPyzor`.
+      required:
+      - enable
+      - host
+      - port
+      - timeout_ms
+      - ratio
+      - allow_count
+      - block_count
+      properties:
+        allow_count:
+          type: integer
+          format: int64
+          minimum: 0
+        block_count:
+          type: integer
+          format: int64
+          minimum: 0
+        enable:
+          type: boolean
+        host:
+          type: string
+        port:
+          type: integer
+          format: int32
+          minimum: 0
+        ratio:
+          type: number
+          format: double
+        timeout_ms:
+          type: integer
+          format: int64
+          minimum: 0
+    SpamPyzorPatch:
+      type: object
+      properties:
+        allow_count:
+          type: integer
+          format: int64
+          maximum: 1000
+          minimum: 1
+        block_count:
+          type: integer
+          format: int64
+          maximum: 1000
+          minimum: 1
+        enable:
+          type: boolean
+        host:
+          type: string
+        port:
+          type: integer
+          format: int32
+          minimum: 100
+        ratio:
+          type: number
+          format: double
+          maximum: 1
+          minimum: 0
+        timeout_ms:
+          type: integer
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    SpamRule:
+      type: object
+      description: 'One native filter rule (`x:SpamRule` union: `Any`/`Url`/`Domain`/`Email`/`Ip`/`Header`/`Body`).'
+      required:
+      - id
+      - kind
+      - name
+      - enable
+      - priority
+      properties:
+        condition:
+          oneOf:
+          - $ref: '#/components/schemas/SpamExpression'
+          - type: 'null'
+        description:
+          type:
+          - string
+          - 'null'
+        enable:
+          type: boolean
+        id:
+          type: string
+        kind:
+          type: string
+          description: Native variant name (the object's `@type`).
+        name:
+          type: string
+        priority:
+          type: integer
+          format: int64
+    SpamRuleCreate:
+      type: object
+      required:
+      - kind
+      - name
+      - enable
+      - priority
+      - condition
+      properties:
+        condition:
+          $ref: '#/components/schemas/SpamExpression'
+        description:
+          type:
+          - string
+          - 'null'
+        enable:
+          type: boolean
+        kind:
+          $ref: '#/components/schemas/SpamRuleKind'
+        name:
+          type: string
+        priority:
+          type: integer
+          format: int64
+      additionalProperties: false
+    SpamRuleKind:
+      type: string
+      enum:
+      - Any
+      - Url
+      - Domain
+      - Email
+      - Ip
+      - Header
+      - Body
+    SpamRulePatch:
+      type: object
+      description: |-
+        Editable rule properties. Omission leaves a property untouched; only description
+        accepts null. Never serialize the read projection into a native replacement object.
+      properties:
+        condition:
+          $ref: '#/components/schemas/SpamExpression'
+        description:
+          type:
+          - string
+          - 'null'
+        enable:
+          type: boolean
+        priority:
+          type: integer
+          format: int64
+          maximum: 99999
+          minimum: -99999
+      additionalProperties: false
+    SpamSettings:
+      type: object
+      description: Global anti-spam thresholds and trust toggles (`x:SpamSettings`).
+      required:
+      - enable
+      - trust_contacts
+      - trust_replies
+      - score_spam
+      - score_reject
+      - score_discard
+      properties:
+        enable:
+          type: boolean
+          description: Whether the native spam filter runs at all.
+        greylist_for_ms:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Milliseconds an unknown sender stays grey-listed; `None` disables grey-listing.
+          minimum: 0
+        score_discard:
+          type: number
+          format: double
+          description: Score above which a message is discarded.
+        score_reject:
+          type: number
+          format: double
+          description: Score above which a message is rejected.
+        score_spam:
+          type: number
+          format: double
+          description: Score at or above which a message is marked as spam.
+        spam_filter_rules_url:
+          type:
+          - string
+          - 'null'
+          description: Where the filter rules are fetched from; `None` keeps Stalwart's default URL.
+        trust_contacts:
+          type: boolean
+          description: Never classify mail from a sender in the recipient's address book.
+        trust_replies:
+          type: boolean
+          description: Never classify a reply to a message the recipient sent.
+    SpamSettingsView:
+      type: object
+      description: The global settings plus the server's documented defaults for a first save.
+      required:
+      - configured
+      - native_defaults
+      properties:
+        configured:
+          type: boolean
+          description: The server holds explicit `x:SpamSettings` overrides.
+        native_defaults:
+          $ref: '#/components/schemas/SpamSettings'
+          description: Stalwart's documented defaults, offered only as a starting point.
+        settings:
+          oneOf:
+          - $ref: '#/components/schemas/SpamSettings'
+            description: The live values; `None` when the server has no explicit configuration.
+          - type: 'null'
+    SpamTag:
+      type: object
+      description: 'One native score tag (`x:SpamTag` union: `Score`/`Discard`/`Reject`).'
+      required:
+      - id
+      - kind
+      - tag
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        score:
+          type:
+          - number
+          - 'null'
+          format: double
+          description: Present for the `Score` variant only.
+        tag:
+          type: string
+    SpamTagCreate:
+      type: object
+      required:
+      - kind
+      - tag
+      properties:
+        kind:
+          $ref: '#/components/schemas/SpamTagKind'
+        score:
+          type:
+          - number
+          - 'null'
+          format: double
+        tag:
+          type: string
+      additionalProperties: false
+    SpamTagKind:
+      type: string
+      enum:
+      - Score
+      - Discard
+      - Reject
+    SpamTagPatch:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/SpamTagKind'
+        score:
+          type: number
+          format: double
+        tag:
+          type: string
+      additionalProperties: false
+    SpamVerdict:
+      type: string
+      enum:
+      - spam
+      - ham
+      - reject
+      - discard
+    SystemChanges:
+      type: object
+      properties:
+        maxConnections:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    SystemSettings:
+      type: object
+      required:
+      - maxConnections
+      properties:
+        maxConnections:
+          type: integer
+          format: int64
+          minimum: 0
+      additionalProperties: false
+    TableFacetOption:
+      type: object
+      description: One distinct value of a facet column and how many rows carry it.
+      required:
+      - value
+      - count
+      properties:
+        count:
+          type: integer
+          format: int64
+          minimum: 0
+        value:
+          type: string
+    TableFacetPage:
+      type: object
+      description: A page of facet values.
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableFacetOption'
+        total:
+          type: integer
+          format: int64
+          description: Number of distinct option values after searching them.
+          minimum: 0
+    ThemeColours:
+      type: object
+      description: The two panel accents that carry a brand colour.
+      required:
+      - primary
+      - accent
+      properties:
+        accent:
+          type: string
+        primary:
+          type: string
+    TokenCapability:
+      type: object
+      required:
+      - id
+      - available
+      properties:
+        available:
+          type: boolean
+        id:
+          $ref: '#/components/schemas/Capability'
+    TokenList:
+      type: object
+      required:
+      - items
+      - capabilities
+      - api_url
+      - openapi_url
+      - swagger_url
+      - mcp_url
+      properties:
+        api_url:
+          type: string
+        capabilities:
+          type: array
+          items:
+            $ref: '#/components/schemas/TokenCapability'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ApiToken'
+        mcp_url:
+          type: string
+        openapi_url:
+          type: string
+        swagger_url:
+          type: string
+    UnblockRequest:
+      type: object
+      required:
+      - confirm_address
+      - expected
+      properties:
+        confirm_address:
+          type: string
+        expected:
+          $ref: '#/components/schemas/BlockedIpView'
+      additionalProperties: false
+    UnblockResult:
+      type: object
+      required:
+      - id
+      - unblocked
+      properties:
+        id:
+          type: string
+        unblocked:
+          type: boolean
+    UpdateAccount:
+      type: object
+      properties:
+        aliases:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Full set of alias addresses; replaces the current one.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Empty string removes the description.
+        quota_bytes:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Disk quota in bytes; 0 means unlimited.
+          minimum: 0
+    UpdateList:
+      type: object
+      properties:
+        add_members:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Members to add; each address is validated and normalized.
+        aliases:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Full set of alias addresses; replaces the current one.
+        description:
+          type:
+          - string
+          - 'null'
+          description: Empty string removes the description.
+        remove_members:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Members to remove; an address that is not a member is ignored.
+      additionalProperties: false
+    UpdateUser:
+      type: object
+      required:
+      - role
+      - disabled
+      properties:
+        disabled:
+          type: boolean
+        role:
+          $ref: '#/components/schemas/Role'
+      additionalProperties: false
+    User:
+      type: object
+      required:
+      - id
+      - issuer
+      - subject
+      - login
+      - name
+      - role
+      - disabled
+      - recovery
+      properties:
+        disabled:
+          type: boolean
+        id:
+          type: integer
+          format: int64
+        issuer:
+          type: string
+          description: Identity coordinates are available only through the administrator users API.
+        login:
+          type: string
+        name:
+          type: string
+        recovery:
+          type: boolean
+          description: Recovery identities have a permanent administrator grant.
+        role:
+          $ref: '#/components/schemas/Role'
+        subject:
+          type: string
+    Users:
+      type: object
+      required:
+      - items
+      - roles
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoleDefinition'
+          description: Server-generated catalogue, not an independent client-side role list.
+    Window:
+      type: string
+      description: History window of the series endpoint.
+      enum:
+      - 24h
+      - 7d
+  securitySchemes:
+    apiToken:
+      type: http
+      scheme: bearer

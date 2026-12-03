@@ -1,0 +1,208 @@
+# Genuine isolated acceptance fixture: PostgreSQL, pinned Stalwart and a capture-only SMTP sink,
+# with every service on an internal network only.
+#
+# Runtime values come from `deploy/fixture/runtime.mjs` (unique project, owner-only runtime dir,
+# OS-allocated loopback ports, pinned digests, local CA). The controller runs
+# `docker compose up -d --wait --wait-timeout 90`; every service has its own healthcheck.
+# Mounted services use the generated nonroot controller UID/GID, including browser tmpfs.
+# A root controller transfers only freshly generated assets to UID/GID 1000.
+#
+# Native bootstrap: `etc/` is a WRITABLE mount for `config.json`. Stalwart must first start with no
+# config file (ephemeral store = bootstrap mode), then `x:Bootstrap/set` writes the real PostgreSQL
+# datastore file itself. The `provisioner` service runs that write inside the fixture network.
+#
+# Isolation: the default network is internal, so no service reaches the internet; SMTP delivery is
+# routed to the sink only. TLS uses the locally generated CA and server certificate.
+#
+# Reserved generic names only (`example.com`/`example.org`): the aliases below exist solely inside
+# this fixture network and resolve nowhere else.
+
+name: ${STARMIN_FIXTURE_PROJECT:?runner must set a unique compose project name}
+
+services:
+  postgres:
+    image: ${STARMIN_FIXTURE_POSTGRES_IMAGE:?pinned postgres image@sha256 digest}
+    env_file:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}/postgres.env"
+    networks: [fixture]
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql:size=256m
+
+  stalwart:
+    image: ${STARMIN_STALWART_IMAGE:?pinned Stalwart image@sha256 digest}
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    entrypoint: ["/usr/local/bin/stalwart"]
+    command: ["--config", "/etc/stalwart/config.json"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}/stalwart.env"
+    environment:
+      STALWART_PUBLIC_URL: ${STARMIN_FIXTURE_NATIVE_ORIGIN:?native HTTPS origin}
+      HOME: /var/lib/stalwart
+    networks:
+      fixture:
+        aliases:
+          - ${STARMIN_FIXTURE_NATIVE_ALIAS:-mail.example.com}
+    volumes:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}/etc:/etc/stalwart"
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}/certs:/etc/stalwart/certs:ro"
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}/data:/var/lib/stalwart"
+    # Neither native image is required to carry a shell HTTP client.
+    healthcheck:
+      disable: true
+
+  native-ready:
+    image: ${STARMIN_FIXTURE_NODE_IMAGE:?pinned node image@sha256 digest}
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    depends_on:
+      stalwart:
+        condition: service_started
+    entrypoint: ["node", "/scripts/native-health.mjs", "serve"]
+    volumes:
+      - "${STARMIN_FIXTURE_SCRIPT_DIR:?fixture script dir}:/scripts:ro"
+    networks: [fixture]
+    healthcheck:
+      test: ["CMD", "node", "/scripts/native-health.mjs", "check"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  sink:
+    image: ${STARMIN_SMTP_SINK_IMAGE:?pinned capture-only SMTP sink image@sha256 digest}
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    networks: [fixture]
+    # The sink only captures; no relay target exists in this network.
+
+  candidate:
+    image: ${STARMIN_FIXTURE_NODE_IMAGE:?pinned node image@sha256 digest}
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      STARMIN_FIXTURE_RUNTIME_DIR: /fixture
+      STARMIN_FIXTURE_NATIVE_ORIGIN: ${STARMIN_FIXTURE_NATIVE_ORIGIN:?native HTTPS origin}
+      STARMIN_FIXTURE_USER_ORIGIN: ${STARMIN_FIXTURE_USER_ORIGIN:?user HTTPS origin}
+      STARMIN_FIXTURE_ADMIN_ORIGIN: ${STARMIN_FIXTURE_ADMIN_ORIGIN:?admin HTTPS origin}
+      STARMIN_EXPECTED_SOURCE_SHA: ${STARMIN_EXPECTED_SOURCE_SHA:?exact CI source sha}
+      STARMIN_FIXTURE_SERVICE_ACCOUNT: ${STARMIN_FIXTURE_SERVICE_ACCOUNT:?fixture service account name}
+      STARMIN_FIXTURE_DB_USER: ${STARMIN_FIXTURE_DB_USER:-stalwart}
+      SSL_CERT_FILE: /fixture/certs/ca.crt
+      SSL_CERT_DIR: ""
+      NODE_EXTRA_CA_CERTS: /fixture/certs/ca.crt
+    entrypoint: ["node", "/scripts/candidate.mjs"]
+    volumes:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}:/fixture"
+      - "${STARMIN_FIXTURE_SCRIPT_DIR:?fixture script dir}:/scripts:ro"
+      - "${STARMIN_CANDIDATE_DIR:?CI artifact directory}:/ci:ro"
+    networks: [fixture]
+    healthcheck:
+      test: ["CMD-SHELL", "node /scripts/candidate-health.mjs"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  # TLS terminator for the two application origins, preserving Host/Origin.
+  gateway:
+    image: ${STARMIN_FIXTURE_NODE_IMAGE:?pinned node image@sha256 digest}
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    depends_on:
+      candidate:
+        condition: service_started
+    environment:
+      SSL_CERT_FILE: /fixture/certs/ca.crt
+      SSL_CERT_DIR: ""
+      NODE_EXTRA_CA_CERTS: /fixture/certs/ca.crt
+    entrypoint: ["node", "/scripts/https.mjs"]
+    volumes:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}:/fixture:ro"
+      - "${STARMIN_FIXTURE_SCRIPT_DIR:?fixture script dir}:/scripts:ro"
+    networks:
+      fixture:
+        aliases:
+          - ${STARMIN_FIXTURE_USER_ALIAS:-webmail.example.com}
+          - ${STARMIN_FIXTURE_ADMIN_ALIAS:-admin.example.com}
+    healthcheck:
+      test: ["CMD-SHELL", "node /scripts/gateway-health.mjs"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+
+  provisioner:
+    image: ${STARMIN_FIXTURE_NODE_IMAGE:?pinned node image@sha256 digest}
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      native-ready:
+        condition: service_healthy
+    env_file:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}/stalwart.env"
+    environment:
+      STARMIN_FIXTURE_RUNTIME_DIR: /fixture
+      STARMIN_FIXTURE_NATIVE_ORIGIN: ${STARMIN_FIXTURE_NATIVE_ORIGIN:?native HTTPS origin}
+      SSL_CERT_FILE: /fixture/certs/ca.crt
+      SSL_CERT_DIR: ""
+      NODE_EXTRA_CA_CERTS: /fixture/certs/ca.crt
+    entrypoint: ["node", "/scripts/provision.mjs"]
+    volumes:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}:/fixture"
+      - "${STARMIN_FIXTURE_SCRIPT_DIR:?fixture script dir}:/scripts:ro"
+    networks: [fixture]
+    restart: "no"
+
+  invitation-ready:
+    image: ${STARMIN_FIXTURE_NODE_IMAGE:?pinned node image@sha256 digest}
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    environment:
+      NODE_EXTRA_CA_CERTS: /fixture/certs/ca.crt
+    entrypoint: ["node", "/scripts/invitation-ready.mjs", "serve"]
+    volumes:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}:/fixture"
+      - "${STARMIN_FIXTURE_SCRIPT_DIR:?fixture script dir}:/scripts:ro"
+    networks: [fixture]
+    healthcheck:
+      test: ["CMD", "node", "/scripts/invitation-ready.mjs", "check"]
+      interval: 2s
+      timeout: 8s
+      retries: 15
+
+  # The browser acceptance runner: the pinned Playwright image, repository specs, the private
+  # runtime dir read-only, a writable /browser-runtime and a persistent /evidence volume (so
+  # screenshots survive the container), no published ports.
+  browser:
+    user: "${STARMIN_FIXTURE_UID:?fixture owner uid}:${STARMIN_FIXTURE_GID:?fixture owner gid}"
+    image: ${STARMIN_FIXTURE_BROWSER_IMAGE:-starmin-native-browser:acceptance}
+    build:
+      context: "${STARMIN_FIXTURE_REPO_ROOT:?repository root}"
+      dockerfile: deploy/fixture/browser.Dockerfile
+    depends_on:
+      candidate:
+        condition: service_started
+      gateway:
+        condition: service_healthy
+    environment:
+      STARMIN_FIXTURE_RUNTIME_DIR: /fixture
+      STARMIN_FIXTURE_EVIDENCE_DIR: /evidence
+      STARMIN_FIXTURE_NATIVE_ORIGIN: ${STARMIN_FIXTURE_NATIVE_ORIGIN:?native HTTPS origin}
+      STARMIN_FIXTURE_USER_ORIGIN: ${STARMIN_FIXTURE_USER_ORIGIN:?user HTTPS origin}
+      SSL_CERT_DIR: ""
+    volumes:
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}:/fixture:ro"
+      - "${STARMIN_FIXTURE_RUNTIME_DIR:?bootstrap runtime dir}/evidence:/evidence"
+    tmpfs:
+      - /browser-runtime:size=256m,uid=${STARMIN_FIXTURE_UID:?fixture owner uid},gid=${STARMIN_FIXTURE_GID:?fixture owner gid},mode=0700
+    networks: [fixture]
+    restart: "no"
+
+networks:
+  fixture:
+    name: ${STARMIN_FIXTURE_PROJECT:?runner must set a unique compose project name}
+    internal: true

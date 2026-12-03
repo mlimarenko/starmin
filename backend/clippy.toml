@@ -1,0 +1,2 @@
+# Product and protocol names used in doc comments; ".." keeps clippy's default list.
+doc-valid-idents = ["OpenID", "OpenAPI", "HttpOnly", "IdP", "PostgreSQL", ".."]

@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": ["src/routes/**/*.tsx", "src/user/main.tsx"],
+  "project": ["src/**/*.{ts,tsx}"],
+  "ignore": ["src/api/{generated,user-generated}/**", "src/components/ui/**"],
+  "ignoreDependencies": ["tailwindcss", "tw-animate-css"]
+}

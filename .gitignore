@@ -1,0 +1,10 @@
+target/
+.ci-artifacts/
+/native-source/
+node_modules/
+dist/
+*.local
+.env
+/.token-optimizer/
+/backend/*.yaml.tmp
+.playwright-cli/

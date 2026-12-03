@@ -1,0 +1,21 @@
+# Representative Stalwart 1.0.1 exposition with synthetic values.
+# TYPE stalwart_users gauge
+stalwart_users 42
+# TYPE stalwart_domains gauge
+stalwart_domains 2
+# TYPE stalwart_server_memory_bytes gauge
+stalwart_server_memory_bytes 2097152
+# TYPE stalwart_smtp_active_connections gauge
+stalwart_smtp_active_connections 0
+# TYPE stalwart_delivery_delivered_total counter
+stalwart_delivery_delivered_total 10
+# TYPE stalwart_message_ingest_imap_append_total counter
+stalwart_message_ingest_imap_append_total 7
+# TYPE stalwart_message_ingest_spam_total counter
+stalwart_message_ingest_spam_total 5
+# TYPE stalwart_security_ip_blocked_total counter
+stalwart_security_ip_blocked_total 2
+# TYPE stalwart_smtp_error_total counter
+stalwart_smtp_error_total 3
+# TYPE stalwart_queue_message_queued_total counter
+stalwart_queue_message_queued_total 4
