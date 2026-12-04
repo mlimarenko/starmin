@@ -527,10 +527,15 @@ fn delegate_addresses(value: &Value, accounts: &[Value]) -> AppResult<Vec<String
                 "native resource has a non-boolean delegate",
             ));
         }
-        let account = accounts
+        let Some(account) = accounts
             .iter()
             .find(|row| row["id"].as_str() == Some(id) && row["@type"].as_str() == Some(USER_TYPE))
-            .ok_or_else(|| AppError::upstream("native resource references an unknown delegate"))?;
+        else {
+            // A stale native delegate can survive a deleted account until the
+            // native cleanup runs. Keep the resource visible; the next successful
+            // directory read will resolve or drop the row.
+            continue;
+        };
         addresses.push(required_str(account, "emailAddress")?.to_lowercase());
     }
     addresses.sort();
@@ -2262,10 +2267,11 @@ mod tests {
     }
 
     #[test]
-    fn resource_projection_rejects_an_unknown_delegate() {
+    fn resource_projection_skips_an_unknown_delegate() {
         let mut resource = resource_fixture();
-        resource["delegateIds"] = json!({ "missing": true });
-        assert!(project_resource(&resource, &domains(), &[member_account()]).is_err());
+        resource["delegateIds"] = json!({ "missing": true, "u1": true });
+        let detail = project_resource(&resource, &domains(), &[member_account()]).unwrap();
+        assert_eq!(detail.summary.delegates, vec!["alice@example.org"]);
     }
 
     #[tokio::test]
