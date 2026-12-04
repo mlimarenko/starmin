@@ -1670,6 +1670,18 @@ paths:
                 $ref: '#/components/schemas/GroupDetail'
         '400':
           description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
       security:
       - apiToken: []
   /api/v1/native/groups/{id}/members:
@@ -2063,6 +2075,18 @@ paths:
                 $ref: '#/components/schemas/ResourceDetail'
         '400':
           description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
       security:
       - apiToken: []
   /api/v1/native/roles:
@@ -6507,6 +6531,7 @@ components:
             - email
             - domain
             - aliases
+            - delegates
             - kind
             - booking
             properties:
@@ -6522,6 +6547,11 @@ components:
                 - 'null'
                 format: int64
                 minimum: 0
+              delegates:
+                type: array
+                items:
+                  type: string
+                description: Users allowed to manage the resource calendar.
               description:
                 type:
                 - string
@@ -6804,6 +6834,7 @@ components:
       - email
       - domain
       - aliases
+      - delegates
       - kind
       - booking
       properties:
@@ -6819,6 +6850,11 @@ components:
           - 'null'
           format: int64
           minimum: 0
+        delegates:
+          type: array
+          items:
+            type: string
+          description: Users allowed to manage the resource calendar.
         description:
           type:
           - string
@@ -8347,11 +8383,25 @@ components:
     UpdateGroup:
       type: object
       properties:
+        aliases:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Full alias set; an empty array removes every alias.
         description:
           type:
           - string
           - 'null'
           description: Empty string removes the description.
+        expected_aliases:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Alias set the editor saw; required when `aliases` is present.
       additionalProperties: false
     UpdateGroupMember:
       type: object
@@ -8403,6 +8453,13 @@ components:
     UpdateResource:
       type: object
       properties:
+        aliases:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Full alias set; an empty array removes every alias.
         booking:
           oneOf:
           - $ref: '#/components/schemas/BookingMode'
@@ -8414,11 +8471,32 @@ components:
           format: int64
           description: 0 removes the capacity limit.
           minimum: 0
+        delegates:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Full delegate set by primary mailbox address; an empty array removes every delegate.
         description:
           type:
           - string
           - 'null'
           description: Empty string removes the description.
+        expected_aliases:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Alias set the editor saw; required when `aliases` is present.
+        expected_delegates:
+          type:
+          - array
+          - 'null'
+          items:
+            type: string
+          description: Delegate set the editor saw; required when `delegates` is present.
         kind:
           oneOf:
           - $ref: '#/components/schemas/ResourceKind'

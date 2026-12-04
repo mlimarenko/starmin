@@ -24,7 +24,7 @@ use utoipa::{IntoParams, OpenApi, ToSchema};
 use crate::app::AdminState;
 use crate::audit;
 use crate::auth::{Capability, Operator};
-use crate::directory::{Domains, RESOURCE_PROPERTIES, split_address};
+use crate::directory::{ACCOUNT_PROPERTIES, Domains, RESOURCE_PROPERTIES, split_address};
 use crate::error::{AppError, AppResult};
 use crate::page::Page;
 use crate::server::operations::native_id;
@@ -36,6 +36,14 @@ use crate::table_query::{
 
 mod oauth;
 mod roles;
+
+/// Serialize Starmin's directory writes. Stalwart applies a patch against the object it
+/// reads at write time and reconciles resource delegates after the write, so two
+/// concurrent edits from Starmin could otherwise both pass their preconditions and
+/// interleave alias slots or delegate ACL snapshots. The native WebUI is retired;
+/// break-glass native API writes remain outside this lock and are not a supported editor.
+static DIRECTORY_WRITES: std::sync::LazyLock<tokio::sync::Mutex<()>> =
+    std::sync::LazyLock::new(|| tokio::sync::Mutex::new(()));
 
 const GROUP_TYPE: &str = "Group";
 const USER_TYPE: &str = "User";
@@ -216,6 +224,8 @@ pub(crate) struct ResourceSummary {
     pub(crate) domain: String,
     pub(crate) description: Option<String>,
     pub(crate) aliases: Vec<String>,
+    /// Users allowed to manage the resource calendar.
+    pub(crate) delegates: Vec<String>,
     pub(crate) kind: ResourceKind,
     pub(crate) capacity: Option<u64>,
     pub(crate) location: Option<String>,
@@ -399,7 +409,140 @@ fn booking_mode(value: &Value) -> AppResult<BookingMode> {
     Ok(mode)
 }
 
-fn project_resource(value: &Value, domains: &Domains) -> AppResult<ResourceDetail> {
+fn alias_objects(
+    value: &Value,
+    domains: &Domains,
+) -> AppResult<std::collections::BTreeMap<String, (String, Value)>> {
+    let Some(aliases) = value.get("aliases").filter(|value| !value.is_null()) else {
+        return Ok(std::collections::BTreeMap::new());
+    };
+    let aliases = aliases
+        .as_object()
+        .ok_or_else(|| AppError::upstream("native aliases is not an object"))?;
+    let mut out = std::collections::BTreeMap::new();
+    for (key, alias) in aliases {
+        let name = required_str(alias, "name")?;
+        let domain = domains
+            .get(required_str(alias, "domainId")?)
+            .ok_or_else(|| AppError::upstream("native alias references an unknown domain"))?;
+        out.insert(
+            format!("{name}@{domain}").to_lowercase(),
+            (key.clone(), alias.clone()),
+        );
+    }
+    Ok(out)
+}
+
+fn normalized_addresses(addresses: &[String]) -> BTreeSet<String> {
+    addresses
+        .iter()
+        .map(|address| address.trim().to_lowercase())
+        .filter(|address| !address.is_empty())
+        .collect()
+}
+
+async fn alias_patch(
+    state: &AdminState,
+    current: &Value,
+    requested: &[String],
+    domains: &Domains,
+) -> AppResult<Map<String, Value>> {
+    let existing = alias_objects(current, domains)?;
+    let wanted = normalized_addresses(requested);
+    let mut patch = Map::new();
+    for (address, (key, _)) in &existing {
+        if !wanted.contains(address) {
+            patch.insert(format!("aliases/{key}"), Value::Null);
+        }
+    }
+    let mut next = existing
+        .values()
+        .filter_map(|(key, _)| key.parse::<u64>().ok())
+        .max()
+        .map_or(0, |index| index + 1);
+    for address in wanted {
+        if existing.contains_key(&address) {
+            continue;
+        }
+        let (name, domain) = split_address(&address)?;
+        state
+            .directory
+            .ensure_free(&state.stalwart, &address)
+            .await?;
+        patch.insert(
+            format!("aliases/{next}"),
+            json!({
+                "name": name,
+                "domainId": state.directory.domain_id(&state.stalwart, &domain).await?,
+            }),
+        );
+        next += 1;
+    }
+    Ok(patch)
+}
+
+fn current_delegate_ids(value: &Value) -> AppResult<BTreeSet<String>> {
+    let Some(delegates) = value.get("delegateIds").filter(|value| !value.is_null()) else {
+        return Ok(BTreeSet::new());
+    };
+    let delegates = delegates
+        .as_object()
+        .ok_or_else(|| AppError::upstream("native resource delegateIds is not an object"))?;
+    delegates
+        .iter()
+        .map(|(id, enabled)| {
+            if enabled == &Value::Bool(true) && native_id(id) {
+                Ok(id.clone())
+            } else {
+                Err(AppError::upstream(
+                    "native resource has an invalid delegate",
+                ))
+            }
+        })
+        .collect()
+}
+
+fn delegate_patch(current: &BTreeSet<String>, requested: &BTreeSet<String>) -> Map<String, Value> {
+    let mut patch = Map::new();
+    for id in current.difference(requested) {
+        patch.insert(format!("delegateIds/{id}"), Value::Bool(false));
+    }
+    for id in requested.difference(current) {
+        patch.insert(format!("delegateIds/{id}"), Value::Bool(true));
+    }
+    patch
+}
+
+fn delegate_addresses(value: &Value, accounts: &[Value]) -> AppResult<Vec<String>> {
+    let Some(delegates) = value.get("delegateIds").filter(|value| !value.is_null()) else {
+        return Ok(Vec::new());
+    };
+    let delegates = delegates
+        .as_object()
+        .ok_or_else(|| AppError::upstream("native resource delegateIds is not an object"))?;
+    let mut addresses = Vec::new();
+    for (id, enabled) in delegates {
+        if enabled != &Value::Bool(true) {
+            return Err(AppError::upstream(
+                "native resource has a non-boolean delegate",
+            ));
+        }
+        let account = accounts
+            .iter()
+            .find(|row| row["id"].as_str() == Some(id) && row["@type"].as_str() == Some(USER_TYPE))
+            .ok_or_else(|| AppError::upstream("native resource references an unknown delegate"))?;
+        addresses.push(required_str(account, "emailAddress")?.to_lowercase());
+    }
+    addresses.sort();
+    addresses.dedup();
+    Ok(addresses)
+}
+
+fn project_resource(
+    value: &Value,
+    domains: &Domains,
+    accounts: &[Value],
+) -> AppResult<ResourceDetail> {
     if required_str(value, "@type")? != RESOURCE_TYPE {
         return Err(AppError::upstream("native account is not a resource"));
     }
@@ -411,6 +554,7 @@ fn project_resource(value: &Value, domains: &Domains) -> AppResult<ResourceDetai
             domain: common.domain,
             description: common.description,
             aliases: common.aliases,
+            delegates: delegate_addresses(value, accounts)?,
             kind: ResourceKind::parse(required_str(value, "kind")?)?,
             capacity: optional_u64(value, "capacity")?,
             location: optional_str(value, "location")?,
@@ -585,12 +729,45 @@ async fn load_groups(state: &AdminState) -> AppResult<Vec<GroupRow>> {
     Ok(rows)
 }
 
+async fn accounts_for_resources(state: &AdminState, resources: &[Value]) -> AppResult<Vec<Value>> {
+    let mut accounts = state.directory.accounts(&state.stalwart).await?;
+    let known: BTreeSet<String> = accounts
+        .iter()
+        .filter_map(|row| row["id"].as_str().map(str::to_owned))
+        .collect();
+    let missing: BTreeSet<String> = resources
+        .iter()
+        .map(current_delegate_ids)
+        .collect::<AppResult<Vec<_>>>()?
+        .into_iter()
+        .flatten()
+        .filter(|id| !known.contains(id))
+        .collect();
+    let missing: Vec<_> = missing.into_iter().collect();
+    for chunk in missing.chunks(500) {
+        let got = state
+            .stalwart
+            .manage_bounded(
+                "x:Account/get",
+                json!({ "ids": chunk, "properties": ACCOUNT_PROPERTIES }),
+            )
+            .await?;
+        let list = got["list"]
+            .as_array()
+            .ok_or_else(|| AppError::upstream("native delegate read has no list"))?;
+        accounts.extend(list.iter().cloned());
+    }
+    Ok(accounts)
+}
+
 async fn load_resources(state: &AdminState) -> AppResult<Vec<ResourceRow>> {
     let domains = state.directory.domains(&state.stalwart).await?;
+    let resources = state.directory.resources(&state.stalwart).await?;
+    let accounts = accounts_for_resources(state, &resources).await?;
     let mut rows = Vec::new();
-    for value in &state.directory.resources(&state.stalwart).await? {
+    for value in &resources {
         rows.push(ResourceRow {
-            summary: project_resource(value, &domains)?.summary,
+            summary: project_resource(value, &domains, &accounts)?.summary,
         });
     }
     Ok(rows)
@@ -804,8 +981,22 @@ fn resource_create_body(
     })
 }
 
-fn group_update_body(description: Option<&str>) -> Value {
-    json!({ "description": description })
+#[expect(
+    clippy::option_option,
+    reason = "Outer absence means unchanged; inner None clears the native value."
+)]
+fn group_update_body(
+    description: Option<Option<&str>>,
+    alias_patch: Option<&Map<String, Value>>,
+) -> Value {
+    let mut patch = Map::new();
+    if let Some(description) = description {
+        patch.insert("description".into(), json!(description));
+    }
+    if let Some(alias_patch) = alias_patch {
+        patch.extend(alias_patch.clone());
+    }
+    Value::Object(patch)
 }
 
 /// Native automatic booking carries options this panel does not expose. Only a real mode
@@ -824,6 +1015,8 @@ fn resource_update_body(
     capacity: Option<u64>,
     location: Option<Option<&str>>,
     booking: Option<BookingMode>,
+    alias_patch: Option<&Map<String, Value>>,
+    delegate_patch: Option<&Map<String, Value>>,
 ) -> Value {
     let mut patch = Map::new();
     if let Some(description) = description {
@@ -847,6 +1040,12 @@ fn resource_update_body(
     }
     if let Some(booking) = booking {
         patch.insert("booking".into(), booking_value(booking));
+    }
+    if let Some(alias_patch) = alias_patch {
+        patch.extend(alias_patch.clone());
+    }
+    if let Some(delegate_patch) = delegate_patch {
+        patch.extend(delegate_patch.clone());
     }
     Value::Object(patch)
 }
@@ -964,10 +1163,15 @@ pub(crate) async fn create_group(
 pub(crate) struct UpdateGroup {
     /// Empty string removes the description.
     pub(crate) description: Option<String>,
+    /// Full alias set; an empty array removes every alias.
+    pub(crate) aliases: Option<Vec<String>>,
+    /// Alias set the editor saw; required when `aliases` is present.
+    pub(crate) expected_aliases: Option<Vec<String>>,
 }
 
 #[utoipa::path(patch, path = "/api/v1/native/groups/{id}", tag = "native-directory", operation_id = "native_groups_update",
-    params(("id" = String, Path)), request_body = UpdateGroup, responses((status = 200, body = GroupDetail), (status = 400)))]
+    params(("id" = String, Path)), request_body = UpdateGroup, responses((status = 200, body = GroupDetail),
+        (status = 400), (status = 403), (status = 404), (status = 409, body = crate::error::ErrorBody), (status = 502)))]
 pub(crate) async fn update_group(
     State(state): State<Arc<AdminState>>,
     op: Operator,
@@ -975,22 +1179,44 @@ pub(crate) async fn update_group(
     Json(req): Json<UpdateGroup>,
 ) -> AppResult<Json<GroupDetail>> {
     require_manage(&op)?;
+    let _write = DIRECTORY_WRITES.lock().await;
     let current = fetch_scoped_account(&state.stalwart, &id, GROUP_TYPE, GROUP_PROPERTIES).await?;
     let email = required_str(&current, "emailAddress")?.to_owned();
-    let Some(description) = &req.description else {
+    if req.description.is_none() && req.aliases.is_none() {
         return Err(AppError::invalid(
             "native_directory.patch_empty",
             "submit at least one editable property",
         ));
+    }
+    let description = match &req.description {
+        Some(value) => Some(validate_description(Some(value))?),
+        None => None,
     };
-    let description = validate_description(Some(description))?;
-    let body = group_update_body(description.as_deref());
+    let domains = state.directory.domains(&state.stalwart).await?;
+    let aliases = match (&req.aliases, &req.expected_aliases) {
+        (Some(requested), Some(expected)) => {
+            let current_addresses: BTreeSet<_> =
+                alias_objects(&current, &domains)?.into_keys().collect();
+            if normalized_addresses(expected) != current_addresses {
+                return Err(aliases_changed());
+            }
+            Some(alias_patch(&state, &current, requested, &domains).await?)
+        }
+        (None, None) => None,
+        _ => {
+            return Err(AppError::invalid(
+                "native_directory.precondition",
+                "aliases and expected_aliases must be supplied together",
+            ));
+        }
+    };
+    let body = group_update_body(description.as_ref().map(Option::as_deref), aliases.as_ref());
     audit::run(
         &state.db,
         &op,
         "native_directory.group.update",
         &email,
-        json!({ "description": description }),
+        json!({ "description": description, "aliases": req.aliases }),
         async {
             update_scoped_account(&state.stalwart, &id, GROUP_TYPE, body).await?;
             state.directory.invalidate().await;
@@ -1032,6 +1258,30 @@ fn member_id<'a>(accounts: &'a [Value], email: &str) -> AppResult<&'a str> {
         .as_str()
         .filter(|value| native_id(value))
         .ok_or_else(|| AppError::upstream("invalid native user ID"))
+}
+
+fn delegate_ids(accounts: &[Value], emails: &[String]) -> AppResult<Value> {
+    let mut ids = BTreeSet::new();
+    for email in emails {
+        ids.insert(member_id(accounts, email)?.to_owned());
+    }
+    Ok(Value::Object(
+        ids.into_iter().map(|id| (id, Value::Bool(true))).collect(),
+    ))
+}
+
+fn aliases_changed() -> AppError {
+    AppError::conflict(
+        "native_directory.aliases_changed",
+        "The alias set has changed; refresh before trying again",
+    )
+}
+
+fn delegates_changed() -> AppError {
+    AppError::conflict(
+        "native_directory.delegates_changed",
+        "The delegate set has changed; refresh before trying again",
+    )
 }
 
 fn member_changed() -> AppError {
@@ -1132,6 +1382,7 @@ pub(crate) async fn update_group_member(
     Json(mut request): Json<UpdateGroupMember>,
 ) -> AppResult<StatusCode> {
     require_membership_write(&op)?;
+    let _write = DIRECTORY_WRITES.lock().await;
     if !native_id(&id) {
         return Err(AppError::NotFound("native group"));
     }
@@ -1233,7 +1484,8 @@ pub(crate) async fn resource_details(
     let domains = state.directory.domains(&state.stalwart).await?;
     let raw =
         fetch_scoped_account(&state.stalwart, &id, RESOURCE_TYPE, RESOURCE_PROPERTIES).await?;
-    Ok(Json(project_resource(&raw, &domains)?))
+    let accounts = accounts_for_resources(&state, std::slice::from_ref(&raw)).await?;
+    Ok(Json(project_resource(&raw, &domains, &accounts)?))
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -1290,10 +1542,14 @@ pub(crate) async fn create_resource(
             let id = create_account(&state.stalwart, body).await?;
             state.directory.invalidate().await;
             let domains = state.directory.domains(&state.stalwart).await?;
+            let accounts = state.directory.accounts(&state.stalwart).await?;
             let raw =
                 fetch_scoped_account(&state.stalwart, &id, RESOURCE_TYPE, RESOURCE_PROPERTIES)
                     .await?;
-            Ok((StatusCode::CREATED, Json(project_resource(&raw, &domains)?)))
+            Ok((
+                StatusCode::CREATED,
+                Json(project_resource(&raw, &domains, &accounts)?),
+            ))
         },
     )
     .await
@@ -1310,10 +1566,19 @@ pub(crate) struct UpdateResource {
     /// Empty string removes the location.
     pub(crate) location: Option<String>,
     pub(crate) booking: Option<BookingMode>,
+    /// Full alias set; an empty array removes every alias.
+    pub(crate) aliases: Option<Vec<String>>,
+    /// Full delegate set by primary mailbox address; an empty array removes every delegate.
+    pub(crate) delegates: Option<Vec<String>>,
+    /// Delegate set the editor saw; required when `delegates` is present.
+    pub(crate) expected_delegates: Option<Vec<String>>,
+    /// Alias set the editor saw; required when `aliases` is present.
+    pub(crate) expected_aliases: Option<Vec<String>>,
 }
 
 #[utoipa::path(patch, path = "/api/v1/native/resources/{id}", tag = "native-directory", operation_id = "native_resources_update",
-    params(("id" = String, Path)), request_body = UpdateResource, responses((status = 200, body = ResourceDetail), (status = 400)))]
+    params(("id" = String, Path)), request_body = UpdateResource, responses((status = 200, body = ResourceDetail),
+        (status = 400), (status = 403), (status = 404), (status = 409, body = crate::error::ErrorBody), (status = 502)))]
 pub(crate) async fn update_resource(
     State(state): State<Arc<AdminState>>,
     op: Operator,
@@ -1321,10 +1586,14 @@ pub(crate) async fn update_resource(
     Json(req): Json<UpdateResource>,
 ) -> AppResult<Json<ResourceDetail>> {
     require_manage(&op)?;
+    let _write = DIRECTORY_WRITES.lock().await;
     let current =
         fetch_scoped_account(&state.stalwart, &id, RESOURCE_TYPE, RESOURCE_PROPERTIES).await?;
     let email = required_str(&current, "emailAddress")?.to_owned();
-    let description = validate_description(req.description.as_deref())?;
+    let description = match &req.description {
+        Some(value) => Some(validate_description(Some(value))?),
+        None => None,
+    };
     let location = validate_location(req.location.as_deref())?;
     let current_booking = booking_mode(&current)?;
     let booking = changed_booking(current_booking, req.booking);
@@ -1333,18 +1602,84 @@ pub(crate) async fn update_resource(
         && req.capacity.is_none()
         && req.location.is_none()
         && booking.is_none()
+        && req.aliases.is_none()
+        && req.delegates.is_none()
     {
         return Err(AppError::invalid(
             "native_directory.patch_empty",
             "submit at least one editable property",
         ));
     }
+    if req.delegates.is_some() {
+        require_membership_write(&op)?;
+    }
+    let domains = state.directory.domains(&state.stalwart).await?;
+    let aliases = match (&req.aliases, &req.expected_aliases) {
+        (Some(requested), Some(expected)) => {
+            let current_addresses: BTreeSet<_> =
+                alias_objects(&current, &domains)?.into_keys().collect();
+            if normalized_addresses(expected) != current_addresses {
+                return Err(aliases_changed());
+            }
+            Some(alias_patch(&state, &current, requested, &domains).await?)
+        }
+        (None, None) => None,
+        _ => {
+            return Err(AppError::invalid(
+                "native_directory.precondition",
+                "aliases and expected_aliases must be supplied together",
+            ));
+        }
+    };
+    let delegates = match (&req.delegates, &req.expected_delegates) {
+        (Some(requested), Some(expected)) => {
+            let accounts = state.directory.accounts(&state.stalwart).await?;
+            let expected_ids: BTreeSet<_> = delegate_ids(&accounts, expected)?
+                .as_object()
+                .map(|map| map.keys().cloned().collect())
+                .unwrap_or_default();
+            if expected_ids != current_delegate_ids(&current)? {
+                return Err(delegates_changed());
+            }
+            for address in requested {
+                let user_id = member_id(&accounts, address)?;
+                let fresh = fetch_scoped_account(
+                    &state.stalwart,
+                    user_id,
+                    USER_TYPE,
+                    &["id", "@type", "emailAddress"],
+                )
+                .await
+                .map_err(|_| delegates_changed())?;
+                if !required_str(&fresh, "emailAddress")?.eq_ignore_ascii_case(address) {
+                    return Err(delegates_changed());
+                }
+            }
+            let requested_ids: BTreeSet<_> = delegate_ids(&accounts, requested)?
+                .as_object()
+                .map(|map| map.keys().cloned().collect())
+                .unwrap_or_default();
+            Some(delegate_patch(
+                &current_delegate_ids(&current)?,
+                &requested_ids,
+            ))
+        }
+        (None, None) => None,
+        _ => {
+            return Err(AppError::invalid(
+                "native_directory.precondition",
+                "delegates and expected_delegates must be supplied together",
+            ));
+        }
+    };
     let body = resource_update_body(
-        req.description.as_ref().map(|_| description.as_deref()),
+        description.as_ref().map(Option::as_deref),
         req.kind,
         req.capacity,
         req.location.as_ref().map(|_| location.as_deref()),
         booking,
+        aliases.as_ref(),
+        delegates.as_ref(),
     );
     audit::run(
         &state.db,
@@ -1357,6 +1692,8 @@ pub(crate) async fn update_resource(
             "capacity": req.capacity,
             "location": location,
             "booking": booking,
+            "aliases": req.aliases,
+            "delegates": req.delegates,
         }),
         async {
             update_scoped_account(&state.stalwart, &id, RESOURCE_TYPE, body).await?;
@@ -1365,7 +1702,8 @@ pub(crate) async fn update_resource(
             let raw =
                 fetch_scoped_account(&state.stalwart, &id, RESOURCE_TYPE, RESOURCE_PROPERTIES)
                     .await?;
-            Ok(Json(project_resource(&raw, &domains)?))
+            let accounts = accounts_for_resources(&state, std::slice::from_ref(&raw)).await?;
+            Ok(Json(project_resource(&raw, &domains, &accounts)?))
         },
     )
     .await
@@ -1538,7 +1876,8 @@ mod tests {
     #[test]
     fn resource_projection_uses_exact_native_fields_and_fails_closed() {
         let domains = domains();
-        let resource = project_resource(&resource_fixture(), &domains).unwrap();
+        let resource =
+            project_resource(&resource_fixture(), &domains, &[member_account()]).unwrap();
         assert_eq!(resource.summary.id, "r1");
         assert_eq!(resource.summary.email, "boardroom@example.org");
         assert_eq!(resource.summary.kind, ResourceKind::Room);
@@ -1549,6 +1888,10 @@ mod tests {
             resource.summary.aliases,
             vec!["board@example.org".to_owned()]
         );
+        assert_eq!(
+            resource.summary.delegates,
+            vec!["alice@example.org".to_owned()]
+        );
 
         let json = serde_json::to_string(&resource).unwrap();
         for secret in ["delegateIds", "permissions", "roles", "quotas"] {
@@ -1558,7 +1901,10 @@ mod tests {
         let mut manual = resource_fixture();
         manual["booking"] = json!({ "@type": "Manual" });
         assert_eq!(
-            project_resource(&manual, &domains).unwrap().summary.booking,
+            project_resource(&manual, &domains, &[member_account()])
+                .unwrap()
+                .summary
+                .booking,
             BookingMode::Manual
         );
 
@@ -1595,7 +1941,7 @@ mod tests {
                 _ => unreachable!(),
             }
             assert!(
-                project_resource(&fixture, &domains).is_err(),
+                project_resource(&fixture, &domains, &[member_account()]).is_err(),
                 "{label} must fail closed"
             );
         }
@@ -1830,12 +2176,109 @@ mod tests {
         );
     }
 
+    #[test]
+    fn directory_update_bodies_carry_only_requested_aliases_and_delegates() {
+        let alias_patch = Map::from_iter([(
+            "aliases/0".to_owned(),
+            json!({ "name": "help", "domainId": "d2" }),
+        )]);
+        let delegate_patch = Map::from_iter([("delegateIds/u1".to_owned(), json!(true))]);
+        assert_eq!(
+            group_update_body(Some(Some("Support")), Some(&alias_patch)),
+            json!({ "description": "Support", "aliases/0": { "name": "help", "domainId": "d2" } })
+        );
+        assert_eq!(group_update_body(None, Some(&Map::new())), json!({}));
+        assert_eq!(
+            resource_update_body(
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(&alias_patch),
+                Some(&delegate_patch)
+            ),
+            json!({
+                "aliases/0": { "name": "help", "domainId": "d2" },
+                "delegateIds/u1": true
+            })
+        );
+    }
+
+    #[test]
+    fn alias_metadata_and_delegate_sets_are_read_back_exactly() {
+        let mut group = group_fixture();
+        group["aliases"]["0"]["enable"] = json!(false);
+        group["aliases"]["0"]["description"] = json!("legacy alias");
+        let objects = alias_objects(&group, &domains()).unwrap();
+        assert_eq!(objects["help@example.com"].1["enable"], json!(false));
+        assert_eq!(
+            objects["help@example.com"].1["description"],
+            json!("legacy alias")
+        );
+        assert_eq!(
+            normalized_addresses(&[" Help@Example.COM ".to_owned()]),
+            BTreeSet::from(["help@example.com".to_owned()])
+        );
+        let mut resource = resource_fixture();
+        resource["delegateIds"] = json!({ "u1": true, "u2": true });
+        assert_eq!(
+            current_delegate_ids(&resource).unwrap(),
+            BTreeSet::from(["u1".to_owned(), "u2".to_owned()])
+        );
+        resource["delegateIds"] = json!({ "u1": false });
+        assert!(current_delegate_ids(&resource).is_err());
+    }
+
+    #[test]
+    fn delegate_patch_changes_only_the_difference() {
+        let current = BTreeSet::from(["a".to_owned()]);
+        assert_eq!(
+            delegate_patch(&current, &BTreeSet::from(["a".to_owned(), "b".to_owned()])),
+            Map::from_iter([("delegateIds/b".to_owned(), json!(true))])
+        );
+        assert_eq!(
+            delegate_patch(&current, &BTreeSet::new()),
+            Map::from_iter([("delegateIds/a".to_owned(), json!(false))])
+        );
+    }
+
+    #[test]
+    fn delegates_resolve_only_user_primary_addresses() {
+        let accounts = [member_account(), group_fixture()];
+        assert_eq!(
+            delegate_ids(
+                &accounts,
+                &[
+                    "ALICE@example.org".to_owned(),
+                    "alice@example.org".to_owned()
+                ]
+            )
+            .unwrap(),
+            json!({ "u1": true })
+        );
+        assert!(delegate_ids(&[group_fixture()], &["support@example.org".to_owned()]).is_err());
+        assert!(delegate_ids(&accounts, &["missing@example.org".to_owned()]).is_err());
+    }
+
+    #[test]
+    fn resource_projection_rejects_an_unknown_delegate() {
+        let mut resource = resource_fixture();
+        resource["delegateIds"] = json!({ "missing": true });
+        assert!(project_resource(&resource, &domains(), &[member_account()]).is_err());
+    }
+
     #[tokio::test]
     async fn group_update_and_delete_send_the_exact_native_actions() {
         let (client, mock) = synthetic_client(group_fixture()).await;
-        update_scoped_account(&client, "g1", GROUP_TYPE, group_update_body(None))
-            .await
-            .unwrap();
+        update_scoped_account(
+            &client,
+            "g1",
+            GROUP_TYPE,
+            group_update_body(Some(None), None),
+        )
+        .await
+        .unwrap();
         destroy_scoped_account(&client, "g1", GROUP_TYPE)
             .await
             .unwrap();
@@ -1876,7 +2319,7 @@ mod tests {
                     &client,
                     requested_id,
                     expected_type,
-                    group_update_body(None)
+                    group_update_body(None, None)
                 )
                 .await
                 .is_err(),
@@ -1909,7 +2352,7 @@ mod tests {
     fn unchanged_resource_booking_preserves_native_options() {
         let unchanged = changed_booking(BookingMode::Automatic, Some(BookingMode::Automatic));
         assert_eq!(unchanged, None);
-        let body = resource_update_body(None, None, None, None, unchanged);
+        let body = resource_update_body(None, None, None, None, unchanged, None, None);
         assert!(
             body.get("booking").is_none(),
             "an unchanged mode must not rewrite stored automatic options"
@@ -1917,7 +2360,7 @@ mod tests {
 
         let changed = changed_booking(BookingMode::Automatic, Some(BookingMode::Manual));
         assert_eq!(changed, Some(BookingMode::Manual));
-        let body = resource_update_body(None, None, None, None, changed);
+        let body = resource_update_body(None, None, None, None, changed, None, None);
         assert_eq!(body["booking"]["@type"], "Manual");
     }
 
@@ -1971,7 +2414,7 @@ mod tests {
         let raw = fetch_scoped_account(&client, &id, RESOURCE_TYPE, RESOURCE_PROPERTIES)
             .await
             .unwrap();
-        let resource = project_resource(&raw, &domains()).unwrap();
+        let resource = project_resource(&raw, &domains(), &[member_account()]).unwrap();
         assert_eq!(resource.summary.email, "boardroom@example.org");
         assert_eq!(resource.summary.kind, ResourceKind::Room);
         assert_eq!(resource.summary.capacity, Some(12));

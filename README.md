@@ -17,7 +17,7 @@ Personal webmail is included, not full Thunderbird parity. The
 | --- | --- |
 | Mailboxes | Search by substring, view usage and quota, create, edit description, quota and aliases, set a password, lock/unlock sign-in and sending, delete one mailbox or every selected mailbox |
 | Addresses and lists | Mailing lists: members, aliases, create, delete, authenticated sender rules |
-| Native directory | Manage groups and calendar resources with directory permissions. Changing group membership also requires permission to read mail. Administrators can view stored native roles and OAuth registrations without exposing client secrets. |
+| Native directory | Manage groups and calendar resources, their aliases and resource delegates with directory permissions. Changing membership or delegates also requires permission to read mail. Administrators can view stored native roles and OAuth registrations without exposing client secrets. |
 | Delivery rules | Quarantine server-classified spam or prohibited attachment filenames, keep a local copy or not, forward to addresses (optionally during a date window), auto-reply with its own date window and frequency — stored as the mailbox's Sieve script |
 | Mail viewer | Folders, searchable message previews, previous/next navigation, a mobile reading view, attachments and raw-message downloads; reads are audited and preserve unread flags |
 | Mail cleanup | Preview old messages in several or all eligible folders, or selected messages, before moving them to trash; permanently clear trash only with explicit confirmation |

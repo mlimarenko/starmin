@@ -1286,6 +1286,10 @@ export type PageResourceSummary = {
         aliases: Array<string>;
         booking: BookingMode;
         capacity?: number | null;
+        /**
+         * Users allowed to manage the resource calendar.
+         */
+        delegates: Array<string>;
         description?: string | null;
         domain: string;
         email: string;
@@ -1425,6 +1429,10 @@ export type ResourceSummary = {
     aliases: Array<string>;
     booking: BookingMode;
     capacity?: number | null;
+    /**
+     * Users allowed to manage the resource calendar.
+     */
+    delegates: Array<string>;
     description?: string | null;
     domain: string;
     email: string;
@@ -2094,9 +2102,17 @@ export type UpdateDomain = {
 
 export type UpdateGroup = {
     /**
+     * Full alias set; an empty array removes every alias.
+     */
+    aliases?: Array<string> | null;
+    /**
      * Empty string removes the description.
      */
     description?: string | null;
+    /**
+     * Alias set the editor saw; required when `aliases` is present.
+     */
+    expected_aliases?: Array<string> | null;
 };
 
 export type UpdateGroupMember = {
@@ -2134,15 +2150,31 @@ export type UpdateList = {
 };
 
 export type UpdateResource = {
+    /**
+     * Full alias set; an empty array removes every alias.
+     */
+    aliases?: Array<string> | null;
     booking?: BookingMode | null;
     /**
      * 0 removes the capacity limit.
      */
     capacity?: number | null;
     /**
+     * Full delegate set by primary mailbox address; an empty array removes every delegate.
+     */
+    delegates?: Array<string> | null;
+    /**
      * Empty string removes the description.
      */
     description?: string | null;
+    /**
+     * Alias set the editor saw; required when `aliases` is present.
+     */
+    expected_aliases?: Array<string> | null;
+    /**
+     * Delegate set the editor saw; required when `delegates` is present.
+     */
+    expected_delegates?: Array<string> | null;
     kind?: ResourceKind | null;
     /**
      * Empty string removes the location.
@@ -3693,7 +3725,25 @@ export type NativeGroupsUpdateErrors = {
      * Bad Request
      */
     400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+    /**
+     * Conflict
+     */
+    409: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
 };
+
+export type NativeGroupsUpdateError = NativeGroupsUpdateErrors[keyof NativeGroupsUpdateErrors];
 
 export type NativeGroupsUpdateResponses = {
     /**
@@ -4008,7 +4058,25 @@ export type NativeResourcesUpdateErrors = {
      * Bad Request
      */
     400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+    /**
+     * Conflict
+     */
+    409: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
 };
+
+export type NativeResourcesUpdateError = NativeResourcesUpdateErrors[keyof NativeResourcesUpdateErrors];
 
 export type NativeResourcesUpdateResponses = {
     /**

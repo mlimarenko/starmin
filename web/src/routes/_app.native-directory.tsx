@@ -71,6 +71,22 @@ type ResourceDialog = { kind: 'create' } | { kind: 'edit'; row: ResourceSummary 
 type DeleteTarget =
   { kind: 'group'; row: GroupSummary } | { kind: 'resource'; row: ResourceSummary }
 
+function parseAliases(value: string): string[] {
+  return value
+    .split(',')
+    .map((alias) => alias.trim())
+    .filter(Boolean)
+}
+
+function sameAddresses(left: string[], right: string[]): boolean {
+  const normalize = (values: string[]) =>
+    values
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean)
+      .sort()
+  return normalize(left).join('\n') === normalize(right).join('\n')
+}
+
 function NativeDirectoryPage() {
   const { t } = useI18n()
   const me = useQuery(meQuery)
@@ -120,7 +136,12 @@ function NativeDirectoryPage() {
                 onSearch={onSearch}
               />
             ) : value === 'resources' ? (
-              <ResourcesTab canManage={canManage} search={visibleSearch} onSearch={onSearch} />
+              <ResourcesTab
+                canManage={canManage}
+                canManageMembers={canManageMembers}
+                search={visibleSearch}
+                onSearch={onSearch}
+              />
             ) : value === 'roles' ? (
               <RolesTab search={visibleSearch} onSearch={onSearch} />
             ) : (
@@ -463,7 +484,12 @@ function GroupMembersDialog({
   )
 }
 
-function ResourcesTab({ canManage, search, onSearch }: DirectoryTabProps) {
+function ResourcesTab({
+  canManage,
+  canManageMembers,
+  search,
+  onSearch,
+}: DirectoryTabProps & { canManageMembers: boolean }) {
   const { t } = useI18n()
   const page = search.page ?? 0
   const perPage = pageSize(search.per_page)
@@ -567,7 +593,11 @@ function ResourcesTab({ canManage, search, onSearch }: DirectoryTabProps) {
         />
       ) : null}
       {dialog ? (
-        <ResourceDialogForm state={dialog} onOpenChange={(open) => !open && setDialog(null)} />
+        <ResourceDialogForm
+          state={dialog}
+          canManageDelegates={canManageMembers}
+          onOpenChange={(open) => !open && setDialog(null)}
+        />
       ) : null}
       {deleting ? (
         <DeleteDialog
@@ -593,6 +623,7 @@ function GroupDialogForm({
   const [localPart, setLocalPart] = useState('')
   const [domain, setDomain] = useState('')
   const [description, setDescription] = useState(editing?.description ?? '')
+  const [aliases, setAliases] = useState(editing?.aliases.join(', ') ?? '')
   const open = state !== null
   const pending = createGroup.isPending || updateGroup.isPending
   const error = createGroup.error ?? updateGroup.error
@@ -601,6 +632,7 @@ function GroupDialogForm({
     setLocalPart('')
     setDomain('')
     setDescription('')
+    setAliases('')
   }
 
   return (
@@ -623,8 +655,18 @@ function GroupDialogForm({
           onSubmit={(event) => {
             event.preventDefault()
             if (editing) {
+              const nextAliases = parseAliases(aliases)
+              const aliasesChanged = !sameAddresses(nextAliases, editing.aliases)
               updateGroup.mutate(
-                { id: editing.id, body: { description } },
+                {
+                  id: editing.id,
+                  body: {
+                    description,
+                    ...(aliasesChanged
+                      ? { aliases: nextAliases, expected_aliases: editing.aliases }
+                      : {}),
+                  },
+                },
                 {
                   onSuccess: () => {
                     toast.success(t('nativeDirectory.saved'))
@@ -686,6 +728,20 @@ function GroupDialogForm({
               onChange={(event) => setDescription(event.target.value)}
             />
           </div>
+          {editing ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="native-group-aliases">{t('nativeDirectory.aliases')}</Label>
+              <Input
+                id="native-group-aliases"
+                value={aliases}
+                onChange={(event) => setAliases(event.target.value)}
+                placeholder="help@example.org"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t('nativeDirectory.aliasesHint')}
+              </p>
+            </div>
+          ) : null}
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {formatError(error)}
@@ -707,9 +763,11 @@ function GroupDialogForm({
 
 function ResourceDialogForm({
   state,
+  canManageDelegates,
   onOpenChange,
 }: {
   state: ResourceDialog
+  canManageDelegates: boolean
   onOpenChange: (open: boolean) => void
 }) {
   const { t, formatError } = useI18n()
@@ -723,6 +781,9 @@ function ResourceDialogForm({
   const [capacity, setCapacity] = useState(editing?.capacity?.toString() ?? '')
   const [location, setLocation] = useState(editing?.location ?? '')
   const [booking, setBooking] = useState<BookingMode>(editing?.booking ?? 'manual')
+  const [aliases, setAliases] = useState(editing?.aliases.join(', ') ?? '')
+  const [delegates, setDelegates] = useState<string[]>(editing?.delegates ?? [])
+  const [delegateEmail, setDelegateEmail] = useState('')
   const open = state !== null
   const pending = createResource.isPending || updateResource.isPending
   const error = createResource.error ?? updateResource.error
@@ -735,6 +796,9 @@ function ResourceDialogForm({
     setCapacity('')
     setLocation('')
     setBooking('manual')
+    setAliases('')
+    setDelegates([])
+    setDelegateEmail('')
   }
 
   return (
@@ -760,6 +824,10 @@ function ResourceDialogForm({
             event.preventDefault()
             const capacityValue = capacity ? Number(capacity) : null
             if (editing) {
+              const nextAliases = parseAliases(aliases)
+              const aliasesChanged = !sameAddresses(nextAliases, editing.aliases)
+              const delegatesChanged =
+                canManageDelegates && !sameAddresses(delegates, editing.delegates)
               updateResource.mutate(
                 {
                   id: editing.id,
@@ -769,6 +837,12 @@ function ResourceDialogForm({
                     capacity: capacityValue,
                     location,
                     booking,
+                    ...(aliasesChanged
+                      ? { aliases: nextAliases, expected_aliases: editing.aliases }
+                      : {}),
+                    ...(delegatesChanged
+                      ? { delegates, expected_delegates: editing.delegates }
+                      : {}),
                   },
                 },
                 {
@@ -883,6 +957,66 @@ function ResourceDialogForm({
               />
             </div>
           </div>
+          {editing ? (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="native-resource-aliases">{t('nativeDirectory.aliases')}</Label>
+              <Input
+                id="native-resource-aliases"
+                value={aliases}
+                onChange={(event) => setAliases(event.target.value)}
+                placeholder="board@example.org"
+              />
+              <p className="text-xs text-muted-foreground">
+                {t('nativeDirectory.aliasesHint')}
+              </p>
+            </div>
+          ) : null}
+          {editing && canManageDelegates ? (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="native-resource-delegate">{t('nativeDirectory.delegatesLabel')}</Label>
+              <p className="text-xs text-muted-foreground">{t('nativeDirectory.delegatesHint')}</p>
+              {delegates.length > 0 ? (
+                <ul className="divide-y rounded-md border">
+                  {delegates.map((address) => (
+                    <li key={address} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                      <span className="min-w-0 break-all text-sm">{address}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDelegates((current) => current.filter((item) => item !== address))}
+                      >
+                        {t('nativeDirectory.removeDelegate')}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                <Input
+                  id="native-resource-delegate"
+                  className="min-w-0 flex-1"
+                  type="email"
+                  value={delegateEmail}
+                  onChange={(event) => setDelegateEmail(event.target.value)}
+                  placeholder="alice@example.org"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!delegateEmail.trim() || delegates.includes(delegateEmail.trim().toLowerCase())}
+                  onClick={() => {
+                    const address = delegateEmail.trim().toLowerCase()
+                    if (!address || delegates.includes(address)) return
+                    setDelegates((current) => [...current, address])
+                    setDelegateEmail('')
+                  }}
+                >
+                  {t('nativeDirectory.addDelegate')}
+                </Button>
+              </div>
+            </div>
+          ) : null}
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {formatError(error)}
