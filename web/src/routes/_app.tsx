@@ -3,6 +3,7 @@ import { createFileRoute, getRouteApi, redirect } from '@tanstack/react-router'
 import { isApiError, setCsrfToken } from '@/api/client'
 import { meQuery } from '@/api/queries'
 import { AppShell } from '@/components/app-shell'
+import { adminPath } from '@/lib/admin-path'
 
 export const Route = createFileRoute('/_app')({
   beforeLoad: async ({ context, location }) => {
@@ -13,7 +14,7 @@ export const Route = createFileRoute('/_app')({
     } catch (error) {
       setCsrfToken(null)
       if (isApiError(error) && error.status === 401) {
-        throw redirect({ to: '/login', search: { return_to: location.href } })
+        throw redirect({ to: '/login', search: { return_to: adminPath(location.href) } })
       }
       throw error
     }

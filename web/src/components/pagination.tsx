@@ -11,20 +11,24 @@ import {
 import { useI18n } from '@/i18n/provider'
 import { PAGE_SIZES, pageButtons } from '@/lib/pagination'
 
-interface PaginationProps {
+interface PaginationControls {
   page: number
-  perPage: number
-  total: number
+  perPage?: number
   onPage: (page: number) => void
   onPerPage?: (size: number) => void
   pageSizes?: readonly number[]
   disabled?: boolean
 }
 
+export type CursorPagination = PaginationControls & { hasNext: boolean; total?: number }
+type PaginationProps =
+  (PaginationControls & { perPage: number; total: number; hasNext?: never }) | CursorPagination
+
 export function Pagination({
   page,
   perPage,
   total,
+  hasNext,
   onPage,
   onPerPage,
   pageSizes = PAGE_SIZES,
@@ -32,7 +36,13 @@ export function Pagination({
 }: PaginationProps) {
   const { t } = useI18n()
   const pageCount =
-    perPage > 0 && Number.isFinite(total) ? Math.max(0, Math.ceil(total / perPage)) : 0
+    hasNext !== undefined
+      ? total === 0 && page === 0 && !hasNext
+        ? 0
+        : page + 1 + Number(hasNext)
+      : total !== undefined && perPage !== undefined && perPage > 0 && Number.isFinite(total)
+        ? Math.max(0, Math.ceil(total / perPage))
+        : 0
   const lastPage = Math.max(0, pageCount - 1)
   function navigate(target: number) {
     const bounded = Math.max(0, Math.min(target, lastPage))
@@ -45,8 +55,10 @@ export function Pagination({
       className="flex shrink-0 flex-wrap items-center justify-between gap-2 py-1 text-sm text-muted-foreground"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <span className="tabular-nums">{t('common.total', { count: total })}</span>
-        {onPerPage ? (
+        {total !== undefined ? (
+          <span className="tabular-nums">{t('common.total', { count: total })}</span>
+        ) : null}
+        {onPerPage && perPage !== undefined ? (
           <label className="flex items-center gap-2">
             <span>{t('pagination.perPage')}</span>
             <Select

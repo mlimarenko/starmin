@@ -51,8 +51,10 @@ import {
 } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { ErrorState, LoadingState } from '@/components/data-state'
+import { Pagination } from '@/components/pagination'
 import { useI18n } from '@/i18n/provider'
 import { downloadFile } from '@/lib/file-download'
+import { moveCursor } from '@/lib/pagination'
 import { ContactsImportDialog } from './contacts-import'
 
 import {
@@ -753,8 +755,8 @@ export function ContactsPage() {
 
   const [filterBook, setFilterBook] = useState(ALL_BOOKS)
   const [search, setSearch] = useState('')
-  const [positions, setPositions] = useState([0])
-  const position = positions[positions.length - 1]
+  const [positions, setPositions] = useState<number[]>([])
+  const position = positions.at(-1) ?? 0
   const debouncedSearch = useDebounced(search, SEARCH_DEBOUNCE_MS)
   const debouncedSuggestion = useDebounced(search, SUGGEST_DEBOUNCE_MS)
   const [suggestionsOpen, setSuggestionsOpen] = useState(false)
@@ -806,12 +808,12 @@ export function ContactsPage() {
   const loading = listQuery.isPending
 
   function refresh() {
-    setPositions([0])
+    setPositions([])
     void client.invalidateQueries({ queryKey: ['mail-user', 'contacts'] })
   }
 
   function chooseSuggestion(suggestion: ContactSuggestion) {
-    setPositions([0])
+    setPositions([])
     setSearch(suggestion.full_name)
     closeSuggestions()
   }
@@ -864,9 +866,10 @@ export function ContactsPage() {
   const items = page?.items ?? []
   // Stalwart reports position zero for an empty out-of-range query after deletion.
   if (position > 0 && !listQuery.isFetching && page?.position === 0 && items.length === 0) {
-    setPositions([0])
+    setPositions([])
   }
   const pagingPending = listQuery.isFetching || search.trim() !== debouncedSearch.trim()
+  const nextPosition = listQuery.isSuccess ? page?.next_position : undefined
 
   return (
     <section className="flex flex-col gap-4 p-4 sm:p-6" aria-labelledby="contacts-title">
@@ -901,7 +904,7 @@ export function ContactsPage() {
             placeholder={t('contacts.searchPlaceholder')}
             value={search}
             onChange={(event) => {
-              setPositions([0])
+              setPositions([])
               setSearch(event.target.value)
               setSuggestionsOpen(true)
               setActiveSuggestion(-1)
@@ -956,7 +959,7 @@ export function ContactsPage() {
         <Select
           value={filterBook}
           onValueChange={(book) => {
-            setPositions([0])
+            setPositions([])
             setFilterBook(book)
           }}
         >
@@ -1059,30 +1062,15 @@ export function ContactsPage() {
         </Table>
       ) : null}
 
-      {listQuery.isSuccess && page ? (
-        <p className="text-xs text-muted-foreground">
-          {t('contacts.total', { count: page.total })}
-        </p>
+      {listQuery.isSuccess || positions.length > 0 ? (
+        <Pagination
+          page={positions.length}
+          total={listQuery.isSuccess ? page?.total : undefined}
+          hasNext={nextPosition != null}
+          disabled={pagingPending}
+          onPage={(target) => setPositions((current) => moveCursor(current, target, nextPosition))}
+        />
       ) : null}
-      <nav aria-label={t('pagination.navigation')} className="flex items-center gap-2">
-        <Button
-          variant="outline"
-          disabled={pagingPending || positions.length === 1}
-          onClick={() => setPositions((current) => current.slice(0, -1))}
-        >
-          {t('common.previous')}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={pagingPending || page?.next_position == null}
-          onClick={() => {
-            const next = page?.next_position
-            if (next != null) setPositions((current) => [...current, next])
-          }}
-        >
-          {t('common.next')}
-        </Button>
-      </nav>
 
       {dialog !== null ? (
         <ContactDialog

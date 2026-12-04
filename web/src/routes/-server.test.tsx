@@ -255,9 +255,8 @@ describe('dashboard details', () => {
       expect(dialog.textContent).toContain('Message accepted')
       expect(dialog.textContent).toContain('Account: user@example.com')
       expect(dialog.querySelector('[data-slot="table-toolbar"]')).toBeNull()
-      expect(dialog.textContent).not.toContain('Search loaded entries')
-      expect(dialog.textContent).not.toContain('Entries to load')
-      expect(dialog.textContent).not.toContain('Older entries')
+      expect(dialog.querySelector('input[type="search"]')).toBeNull()
+      expect(dialog.querySelector('[data-slot="pagination"]')).toBeNull()
       expect(dialog.querySelector('a[href="/server?tab=logs"]')).not.toBeNull()
     } finally {
       await view.cleanup()
@@ -483,9 +482,8 @@ describe('server workspace', () => {
         await view.router.navigate({ to: '/server', search: { tab: 'logs' } })
       })
       expect(api.serverLogs).toHaveBeenCalledOnce()
-      expect(document.body.textContent).toContain('Search loaded entries')
-      expect(document.body.textContent).toContain('Entries to load')
-      expect(document.body.textContent).toContain('Older entries')
+      expect(document.querySelector('input[aria-label="Search this page"]')).not.toBeNull()
+      expect(document.querySelectorAll('[data-slot="pagination"]')).toHaveLength(1)
     } finally {
       await view.cleanup()
     }

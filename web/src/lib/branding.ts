@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { createContext, useContext } from 'react'
 import { useI18n } from '@/i18n/provider'
+import { adminPath } from '@/lib/admin-path'
 
 /**
  * The branding document as the two SPAs render it. The generated API types describe the wire
@@ -55,6 +56,6 @@ export function themeStyle(theme: BrandingColours): CSSProperties {
 
 export function faviconUrl(brand?: BrandingDocument): string {
   return brand?.favicon_version
-    ? `/api/v1/branding/favicon?v=${encodeURIComponent(brand.favicon_version)}`
-    : '/favicon.svg'
+    ? adminPath(`/api/v1/branding/favicon?v=${encodeURIComponent(brand.favicon_version)}`)
+    : adminPath('/favicon.svg')
 }

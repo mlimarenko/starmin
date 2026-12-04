@@ -25,6 +25,10 @@ vi.mock('@/api/endpoints', () => ({
   listFacets: vi.fn(),
   queueFacets: vi.fn(),
   auditFacets: vi.fn(),
+  nativeGroupFacets: vi.fn(),
+  nativeResourceFacets: vi.fn(),
+  nativeRoleFacets: vi.fn(),
+  nativeOAuthClientFacets: vi.fn(),
 }))
 vi.mock('@/lib/csv-export', () => ({ generateCsv: vi.fn(() => 'csv'), downloadCsv: vi.fn() }))
 const columns = [
@@ -192,8 +196,8 @@ describe('shared table controls', () => {
         filters: '{"name":["Beta"]}',
       })
       expect(next.page).toBeUndefined()
-      const reset = [...view.container.querySelectorAll('button')].find((button) =>
-        /Reset filters|Сбросить фильтры/.test(button.textContent!),
+      const reset = [...view.container.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Reset table',
       )!
       await act(async () => reset.click())
       expect(change).toHaveBeenLastCalledWith({})

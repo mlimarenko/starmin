@@ -8,15 +8,18 @@ pub(crate) mod branding;
 pub(crate) mod calendar;
 pub(crate) mod contacts;
 pub(crate) mod docs;
+pub(crate) mod domains;
 pub(crate) mod lists;
 pub(crate) mod mail;
 pub(crate) mod mcp;
 pub(crate) mod metrics;
+pub(crate) mod native_directory;
 pub(crate) mod preferences;
 pub(crate) mod queue;
 pub(crate) mod rules;
 pub(crate) mod server;
 pub(crate) mod spam;
+pub(crate) mod tasks;
 pub(crate) mod tokens;
 pub(crate) mod user_auth;
 pub(crate) mod user_mail;
@@ -128,6 +131,7 @@ async fn user_health(State(state): State<Arc<UserState>>) -> Json<UserHealth> {
 
 /// Version-one routes, relative to `/api/v1`.
 fn v1(state: Arc<AdminState>) -> Router<Arc<AdminState>> {
+    let docs = docs::router(&state.settings.server.admin_base_path);
     let browser = Router::new()
         .route("/health", get(health))
         .route("/auth/config", get(auth::config))
@@ -140,7 +144,7 @@ fn v1(state: Arc<AdminState>) -> Router<Arc<AdminState>> {
         .layer(axum::middleware::from_fn(browser_credentials));
     browser
         .merge(business_router(state))
-        .merge(docs::router())
+        .merge(docs)
         .merge(mcp::router())
 }
 
@@ -149,6 +153,7 @@ pub(crate) fn business_router(state: Arc<AdminState>) -> Router<Arc<AdminState>>
     Router::new()
         .merge(audit::router())
         .merge(accounts::router())
+        .merge(domains::router())
         .merge(lists::router())
         .merge(rules::router())
         .merge(mail::router())
@@ -156,8 +161,10 @@ pub(crate) fn business_router(state: Arc<AdminState>) -> Router<Arc<AdminState>>
         .merge(metrics::router())
         .merge(spam::router())
         .merge(server::router())
+        .merge(tasks::router())
         .merge(branding::router())
         .merge(users::router())
+        .merge(native_directory::router())
         .route_layer(axum::middleware::from_fn_with_state(
             state,
             crate::auth::api_token::credentials,
@@ -230,9 +237,12 @@ pub(crate) fn business_openapi() -> utoipa::openapi::OpenApi {
         metrics::Api::openapi(),
         spam::Api::openapi(),
         server::Api::openapi(),
+        domains::Api::openapi(),
+        tasks::Api::openapi(),
         audit::Api::openapi(),
         branding::Api::openapi(),
         users::Api::openapi(),
+        native_directory::openapi(),
     ] {
         doc.merge(section);
     }

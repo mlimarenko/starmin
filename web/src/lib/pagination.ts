@@ -7,6 +7,12 @@ export function pageSize(value: unknown, choices: readonly number[] = PAGE_SIZES
   return choices.includes(number) ? number : DEFAULT_PAGE_SIZE
 }
 
+export function moveCursor<T>(trail: T[], page: number, next: T | null | undefined): T[] {
+  if (page >= 0 && page < trail.length) return trail.slice(0, page)
+  if (page === trail.length + 1 && next != null) return [...trail, next]
+  return trail
+}
+
 /** First, last and neighbouring pages; never allocate an array for the full dataset. */
 export function pageButtons(current: number, count: number): (number | 'start-gap' | 'end-gap')[] {
   if (count <= 0) return []

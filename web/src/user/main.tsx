@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { ThemeProvider } from 'next-themes'
+import { USER_LANGUAGE_STORAGE_KEY } from '@/i18n'
 import { I18nProvider } from '@/i18n/provider'
 import { router } from './router'
 import { setUserDataUnauthorizedHandler } from './api'
@@ -20,7 +21,7 @@ if (!root) throw new Error('#root is missing')
 createRoot(root).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
-      <I18nProvider>
+      <I18nProvider storageKey={USER_LANGUAGE_STORAGE_KEY}>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"

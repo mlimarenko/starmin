@@ -3,8 +3,13 @@ import type { Page } from '@playwright/test'
 import type {
   AccountDetail,
   BlockedIps,
+  CreatedToken,
+  GroupDetail,
   ListDetail,
+  Me,
+  PageAccountSummary,
   PageAuditEntry,
+  ResourceDetail,
 } from '../src/api/generated/types.gen'
 import type { Language } from '../src/i18n'
 import {
@@ -102,6 +107,239 @@ test('a long IP block table uses the viewport without scrolling its pagination a
   expect(viewport.headerShift).toBeLessThanOrEqual(2)
 })
 
+test('native directory tabs restore URL history and support keyboard selection', async ({
+  page,
+}) => {
+  const language = 'ru'
+  await adminLogin(page, language)
+  await page.goto('/native-directory?tab=resources')
+
+  const name = (tab: string) => translate(language, `nativeDirectory.${tab}`)
+  const resources = page.getByRole('tab', { name: name('resources') })
+  const roles = page.getByRole('tab', { name: name('roles') })
+  await expect(resources).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByRole('tabpanel', { name: name('resources') })).toBeVisible()
+  await resources.focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(roles).toBeFocused()
+  await expect(resources).toHaveAttribute('aria-selected', 'true')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/native-directory\?tab=roles$/)
+  await expect(page.getByRole('tabpanel', { name: name('roles') })).toBeVisible()
+
+  await page.goBack()
+  await expect(resources).toHaveAttribute('aria-selected', 'true')
+  const overflow = await page
+    .locator('main')
+    .evaluate((main) => main.scrollWidth - main.clientWidth)
+  expect(overflow).toBeLessThanOrEqual(1)
+})
+
+test('native groups keep shared mailboxes and resources reject mailbox deletion', async ({ page }) => {
+  await adminLogin(page, 'en')
+  const fixture = nativeContext()
+  const profile = (await (await page.request.get('/api/v1/auth/me')).json()) as Me
+  const headers = { 'X-CSRF-Token': profile.csrf_token, Origin: fixture.origins.admin }
+  const domain = fixture.users[0].email.split('@')[1]
+  for (const collection of ['groups', 'resources']) {
+    const resource = collection === 'resources'
+    const email = `${collection}-${randomUUID().slice(0, 8)}@${domain}`
+    const fields = resource ? { kind: 'equipment', booking: 'automatic' } : {}
+    const root = `/api/v1/native/${collection}`
+    const created = await page.request.post(root, { headers, data: { email, ...fields } })
+    expect(created.status()).toBe(201)
+    const { id } = (await created.json()) as Pick<ResourceDetail, 'id'>
+    const path = `${root}/${id}`
+    const params = { confirm: email }
+    try {
+      const accounts = await adminRead<PageAccountSummary>(page, `/api/v1/accounts?q=${email}`)
+      if (resource) {
+        expect(accounts.items).toEqual([])
+        const refused = await page.request.delete(`/api/v1/accounts/${id}`, { headers, params })
+        expect(refused.status()).toBe(404)
+      } else {
+        expect(accounts.items).toMatchObject([{ id, email, kind: 'Group' }])
+      }
+      const description = 'Updated fixture'
+      const updated = await page.request.patch(path, { headers, data: { description } })
+      expect(updated.status()).toBe(200)
+      const retained = await page.request.get(path)
+      expect(retained.status()).toBe(200)
+      expect(await retained.json()).toMatchObject({ id, email, description, ...fields })
+    } finally {
+      const removed = await page.request.delete(path, { headers, params })
+      expect([204, 404]).toContain(removed.status())
+    }
+    expect((await page.request.get(path)).status()).toBe(404)
+  }
+})
+
+test('native group membership enforces write scope and audits one mailbox', async ({
+  page,
+}) => {
+  const language = 'en'
+  if (test.info().project.name === 'mobile') {
+    await page.setViewportSize({ width: 320, height: 844 })
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  } else {
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+  }
+  await adminLogin(page, language)
+  const fixture = nativeContext()
+  const { email } = fixture.users[0]
+  const groupEmail = `members-${randomUUID().slice(0, 8)}@${email.split('@')[1]}`
+  const { csrf_token } = (await (await page.request.get('/api/v1/auth/me')).json()) as Me
+  const headers = { 'X-CSRF-Token': csrf_token, Origin: fixture.origins.admin }
+  const groups = '/api/v1/native/groups'
+  const created = await page.request.post(groups, { headers, data: { email: groupEmail } })
+  expect(created.status()).toBe(201)
+  const group = (await created.json()) as GroupDetail
+  const groupPath = `${groups}/${group.id}`
+  const path = `${groupPath}/members`
+  const request = { group_email: groupEmail, email, member: true }
+  async function members() {
+    const response = await page.request.get(groupPath)
+    expect(response.status()).toBe(200)
+    return ((await response.json()) as GroupDetail).members
+  }
+  try {
+    const createdGrant = await page.request.post('/api/v1/tokens', {
+      headers,
+      data: {
+        name: 'Directory without mail access',
+        capabilities: ['view-directory', 'manage-directory'],
+        expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
+      },
+    })
+    expect(createdGrant.status()).toBe(201)
+    const grant = (await createdGrant.json()) as CreatedToken
+    try {
+      const readHeaders = { Authorization: `Bearer ${grant.secret}` }
+      const groupUrl = new URL(groupPath, fixture.origins.admin)
+      const changeUrl = new URL(path, fixture.origins.admin)
+      const read = await fetch(groupUrl, {
+        headers: readHeaders,
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+      })
+      expect(read.status).toBe(200)
+      const denied = await fetch(changeUrl, {
+        method: 'PATCH',
+        headers: { ...readHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+      })
+      expect(denied.status).toBe(403)
+      expect(await members()).toEqual([])
+    } finally {
+      const revoked = await page.request.post(`/api/v1/tokens/${grant.item.id}/revoke`, { headers })
+      expect(revoked.status()).toBe(200)
+    }
+
+    await page.goto(`/native-directory?q=${encodeURIComponent(groupEmail)}`)
+    const trigger = page.getByRole('button', {
+      name: translate(language, 'nativeDirectory.viewMembers', { group: groupEmail, count: 0 }),
+      exact: true,
+    })
+    await expect(trigger).toHaveText('0')
+    await trigger.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(translate(language, 'nativeDirectory.noMembers'))).toBeVisible()
+    const field = dialog.getByLabel(translate(language, 'nativeDirectory.memberAddress'))
+    const add = dialog.getByRole('button', {
+      name: translate(language, 'nativeDirectory.addMember'),
+    })
+    await expect(add).toBeDisabled()
+    await field.fill(email)
+    await mutation(page, path, 'PATCH', () => field.press('Enter'), 204)
+    await expect(dialog.getByText(email, { exact: true })).toBeVisible()
+    expect(await members()).toEqual([email])
+    expect((await page.request.patch(path, { headers, data: request })).status()).toBe(409)
+    expect(
+      await dialog.evaluate((element) => element.scrollWidth - element.clientWidth),
+    ).toBeLessThanOrEqual(1)
+    await page.screenshot({ path: test.info().outputPath('native-group-members.png') })
+
+    const remove = dialog.getByRole('button', {
+      name: translate(language, 'nativeDirectory.removeMemberName', { email }),
+    })
+    const cancel = dialog.getByRole('button', { name: translate(language, 'common.cancel') })
+    await remove.press('Enter')
+    await expect(cancel).toBeFocused()
+    await cancel.press('Enter')
+    await expect(remove).toBeFocused()
+    await remove.click()
+    const confirm = dialog.getByRole('button', {
+      name: translate(language, 'nativeDirectory.removeMember'),
+      exact: true,
+    })
+    await mutation(page, path, 'PATCH', () => confirm.click(), 204)
+    await expect(dialog.getByText(translate(language, 'nativeDirectory.noMembers'))).toBeVisible()
+    expect(await members()).toEqual([])
+    const audit = await adminRead<PageAuditEntry>(
+      page,
+      `/api/v1/audit?per_page=20&q=${encodeURIComponent(groupEmail)}`,
+    )
+    expect(
+      audit.items.filter(
+        (entry) =>
+          entry.action === 'native_directory.group.member.update' &&
+          entry.target === groupEmail &&
+          entry.outcome === 'ok',
+      ),
+    ).toHaveLength(2)
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+    await trigger.click()
+    await dialog.getByRole('button', { name: translate(language, 'common.close') }).click()
+    await expect(dialog).toBeHidden()
+  } finally {
+    if ((await members()).includes(email)) {
+      const removed = await page.request.patch(path, {
+        headers,
+        data: { ...request, member: false },
+      })
+      expect(removed.status()).toBe(204)
+    }
+    const removed = await page.request.delete(groupPath, {
+      headers,
+      params: { confirm: groupEmail },
+    })
+    expect(removed.status()).toBe(204)
+  }
+})
+
+test('native roles and OAuth registrations are read-only even for administrators', async ({ page }) => {
+  const language = 'en'
+  await adminLogin(page, language)
+  const profile = (await (await page.request.get('/api/v1/auth/me')).json()) as Me
+  const headers = { 'X-CSRF-Token': profile.csrf_token, Origin: nativeContext().origins.admin }
+  for (const [tab, collection, label] of [
+    ['roles', 'roles', 'roleEnabled'],
+    ['oauth', 'oauth-clients', 'redirectUris'],
+  ] as const) {
+    const path = `/api/v1/native/${collection}`
+    expect((await page.request.post(path, { headers, data: {} })).status()).toBe(405)
+    expect((await page.request.patch(`${path}/read-only`, { headers, data: {} })).status()).toBe(405)
+
+    await page.goto(`/native-directory?tab=${tab}`)
+    const panel = page.getByRole('tabpanel', { name: translate(language, `nativeDirectory.${tab}`) })
+    const trigger = panel.locator('tbody').getByRole('button').first()
+    await trigger.focus()
+    await trigger.press('Enter')
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText(translate(language, `nativeDirectory.${label}`), { exact: true })).toBeVisible()
+    await expect(dialog.locator('form')).toHaveCount(0)
+    expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1)
+    await page.screenshot({ path: test.info().outputPath(`${collection}-read-only.png`) })
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeHidden()
+    await expect(trigger).toBeFocused()
+  }
+})
+
 for (const language of ['en', 'ru'] as const) {
   test.describe(`native administration ${language}`, () => {
     test.beforeEach(async ({ page }) => adminLogin(page, language))
@@ -152,30 +390,16 @@ for (const language of ['en', 'ru'] as const) {
       })
       await expect(checkbox).toBeVisible()
 
-      const filters = button(page, language, 'common.filters')
-      await filters.press('Enter')
-      const toolbarDialog = page.getByRole('dialog', {
-        name: translate(language, 'common.filters'),
-        exact: true,
-      })
-      await expect(toolbarDialog).toBeVisible()
-      const closeToolbar = async () => {
-        await page.keyboard.press('Escape')
-        await expect(toolbarDialog).toBeHidden()
-        await expect(filters).toBeFocused()
-      }
-
-      const columnName = `${translate(language, 'common.filter')}: ${translate(language, 'mailboxes.address')}`
-      if (!isMobile) await closeToolbar()
-      const filterScope = isMobile ? toolbarDialog : page.getByRole('columnheader')
-      const columnFilter = filterScope.getByRole('button', { name: columnName, exact: true })
+      const columnName = `${translate(language, 'common.filter')}: ${translate(language, 'mailboxes.domain')}`
+      const columnFilter = page.getByRole('button', { name: columnName, exact: true })
+      await expect(columnFilter).toHaveCount(1)
+      await columnFilter.scrollIntoViewIfNeeded()
       await columnFilter.press('Enter')
       const columnDialog = page.getByRole('dialog', { name: columnName, exact: true })
       await expect(columnDialog).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(columnDialog).toBeHidden()
       await expect(columnFilter).toBeFocused()
-      if (isMobile) await closeToolbar()
 
       await checkbox.click()
       await expect(checkbox).toBeChecked()

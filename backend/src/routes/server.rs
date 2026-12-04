@@ -19,10 +19,19 @@ use crate::{
         Activation, ListenerProtocol, ListenerView, SaveResult, SettingsPatch, SettingsSection,
         SettingsView,
         blocked_ips::{self, BlockedIpView, BlockedIps, UnblockRequest, UnblockResult},
+        cluster::{self, ClusterNodeStatus, ClusterNodeView, ClusterView},
         operations::{
             AuthResult, DiagnosticFixture, DiagnosticsRequest, DiagnosticsResult, DmarcPolicy,
             LogDetail, LogEntry, LogEvent, LogLevel, LogsRequest, LogsResult, ServerAction,
             ServerActionRequest, ServerActionResult, SpamVerdict,
+        },
+        save_unknown,
+        telemetry::{
+            self, EventLevel, EventTracingCreate, EventTracingPatch, EventTracingView,
+            TelemetrySaveResult, TelemetryView, TracerKind, TracerPatch, TracerView,
+        },
+        tls::{
+            self, AcmeChallengeType, AcmeProviderView, AcmeRenewBefore, CertificateView, TlsView,
         },
     },
     stalwart::SINGLETON_ID,
@@ -35,6 +44,21 @@ pub(crate) fn router() -> Router<Arc<AdminState>> {
             get(server_settings).patch(save_server_settings),
         )
         .route("/server/actions", post(run_server_action))
+        .route("/server/telemetry", get(server_telemetry))
+        .route("/server/tls", get(server_tls))
+        .route("/server/cluster", get(server_cluster))
+        .route(
+            "/server/telemetry/tracers/{id}",
+            axum::routing::patch(update_server_tracer),
+        )
+        .route(
+            "/server/telemetry/event-levels",
+            post(create_server_event_level),
+        )
+        .route(
+            "/server/telemetry/event-levels/{id}",
+            axum::routing::patch(update_server_event_level).delete(delete_server_event_level),
+        )
         .route("/server/diagnostics", post(run_server_diagnostic))
         .route("/server/logs", get(server_logs))
         .route("/server/blocked-ips", get(blocked_ips))
@@ -49,6 +73,13 @@ pub(crate) fn router() -> Router<Arc<AdminState>> {
         run_server_action,
         run_server_diagnostic,
         server_logs,
+        server_telemetry,
+        server_tls,
+        server_cluster,
+        update_server_tracer,
+        create_server_event_level,
+        update_server_event_level,
+        delete_server_event_level,
         blocked_ips,
         unblock_ip
     ),
@@ -77,6 +108,25 @@ pub(crate) fn router() -> Router<Arc<AdminState>> {
         UnblockRequest,
         UnblockResult,
         LogLevel,
+        TelemetryView,
+        TracerView,
+        TracerKind,
+        TracerPatch,
+        TelemetrySaveResult,
+        TlsView,
+        ClusterView,
+        ClusterNodeView,
+        ClusterNodeStatus,
+        CertificateView,
+        AcmeProviderView,
+        AcmeChallengeType,
+        AcmeRenewBefore,
+        EventTracingView,
+        EventTracingCreate,
+        EventTracingPatch,
+        EventLevel,
+        crate::server::telemetry::EventPolicy,
+        crate::metrics::SourceState,
         crate::server::JmapSettings,
         crate::server::ImapSettings,
         crate::server::HttpSettings,
@@ -204,6 +254,238 @@ async fn server_settings(
     .await
 }
 
+/// Read native telemetry sources and the panel's observed Prometheus state.
+#[utoipa::path(get, path = "/api/v1/server/telemetry", tag = "server",
+    responses((status = 200, body = TelemetryView), (status = 403), (status = 502)))]
+async fn server_telemetry(
+    State(state): State<Arc<AdminState>>,
+    op: Operator,
+) -> AppResult<Json<TelemetryView>> {
+    op.require(Capability::ViewServer)?;
+    audit::run(
+        &state.db,
+        &op,
+        "server.telemetry.read",
+        "global",
+        json!({}),
+        async {
+            let observed = state.metrics.scrape().await.source_state;
+            Ok(Json(telemetry::read(&state.stalwart, observed).await?))
+        },
+    )
+    .await
+}
+
+/// Read stored certificate and ACME provider metadata. This is registry state, not a live
+/// TLS handshake; certificate bytes, private keys, ACME URLs and credentials are not requested.
+#[utoipa::path(get, path = "/api/v1/server/tls", tag = "server",
+    responses((status = 200, body = TlsView), (status = 403), (status = 502)))]
+async fn server_tls(
+    State(state): State<Arc<AdminState>>,
+    op: Operator,
+) -> AppResult<Json<TlsView>> {
+    op.require(Capability::ViewServer)?;
+    audit::run(
+        &state.db,
+        &op,
+        "server.tls.read",
+        "global",
+        json!({}),
+        async { Ok(Json(tls::read(&state.stalwart).await?)) },
+    )
+    .await
+}
+
+/// Read recorded native cluster-node leases. The registry does not probe live peer reachability.
+#[utoipa::path(get, path = "/api/v1/server/cluster", tag = "server",
+    responses((status = 200, body = ClusterView), (status = 403), (status = 502)))]
+async fn server_cluster(
+    State(state): State<Arc<AdminState>>,
+    op: Operator,
+) -> AppResult<Json<ClusterView>> {
+    op.require(Capability::ViewServer)?;
+    audit::run(
+        &state.db,
+        &op,
+        "server.cluster.read",
+        "global",
+        json!({}),
+        async { Ok(Json(cluster::read(&state.stalwart).await?)) },
+    )
+    .await
+}
+
+/// Update an existing tracer's enable flag or level. Registration, paths, endpoints and
+/// event lists stay in Stalwart's own interface.
+#[utoipa::path(patch, path = "/api/v1/server/telemetry/tracers/{id}", tag = "server",
+    params(("id" = String, Path, description = "Native tracer ID")), request_body = TracerPatch,
+    responses(
+        (status = 200, body = TelemetrySaveResult), (status = 400), (status = 403),
+        (status = 404, description = "Unknown tracer"),
+        (status = 409, description = "Unconfirmed save or readback. A write may already be stored; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal or audit failure. A native write may already be stored; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 502)
+    ))]
+async fn update_server_tracer(
+    State(state): State<Arc<AdminState>>,
+    op: Operator,
+    Path(id): Path<String>,
+    body: Result<Json<TracerPatch>, axum::extract::rejection::JsonRejection>,
+) -> AppResult<Json<TelemetrySaveResult>> {
+    op.require(Capability::ManageServer)?;
+    let Json(patch) = body.map_err(|_| {
+        AppError::invalid(
+            "server.invalid_telemetry",
+            "Invalid telemetry settings patch",
+        )
+    })?;
+    let changes = patch.changes()?;
+    audit::run(
+        &state.db,
+        &op,
+        "server.telemetry.tracer.update",
+        &id,
+        json!({"changes": changes}),
+        async {
+            telemetry::update_tracer(&state.stalwart, &id, changes).await?;
+            let observed = state.metrics.scrape().await.source_state;
+            let telemetry = telemetry::read(&state.stalwart, observed)
+                .await
+                .map_err(|_| save_unknown())?;
+            Ok(Json(TelemetrySaveResult {
+                activation: Activation::PendingReload,
+                telemetry,
+            }))
+        },
+    )
+    .await
+}
+
+/// Create one typed per-event tracing override. The event identifier is immutable; the
+/// response is the complete telemetry view after a fresh readback.
+#[utoipa::path(post, path = "/api/v1/server/telemetry/event-levels", tag = "server",
+    request_body = EventTracingCreate,
+    responses(
+        (status = 200, body = TelemetrySaveResult), (status = 400), (status = 403),
+        (status = 409, description = "Native rejection, duplicate event, or unconfirmed save/readback. A write may already be stored; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal or audit failure. A native write may already be stored; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 502)
+    ))]
+async fn create_server_event_level(
+    State(state): State<Arc<AdminState>>,
+    op: Operator,
+    body: Result<Json<EventTracingCreate>, axum::extract::rejection::JsonRejection>,
+) -> AppResult<Json<TelemetrySaveResult>> {
+    op.require(Capability::ManageServer)?;
+    let Json(request) = body.map_err(|_| {
+        AppError::invalid(
+            "server.invalid_telemetry",
+            "Invalid telemetry settings patch",
+        )
+    })?;
+    let details = json!({"event": request.event, "level": request.level});
+    audit::run(
+        &state.db,
+        &op,
+        "server.telemetry.event-level.create",
+        "new",
+        details,
+        async {
+            telemetry::create_event_level(&state.stalwart, &request).await?;
+            let observed = state.metrics.scrape().await.source_state;
+            let telemetry = telemetry::read(&state.stalwart, observed)
+                .await
+                .map_err(|_| save_unknown())?;
+            Ok(Json(TelemetrySaveResult {
+                activation: Activation::PendingReload,
+                telemetry,
+            }))
+        },
+    )
+    .await
+}
+
+/// Update only the level of an existing event override.
+#[utoipa::path(patch, path = "/api/v1/server/telemetry/event-levels/{id}", tag = "server",
+    params(("id" = String, Path, description = "Native event-level ID")), request_body = EventTracingPatch,
+    responses(
+        (status = 200, body = TelemetrySaveResult), (status = 400), (status = 403),
+        (status = 404, description = "Unknown event override"),
+        (status = 409, description = "Unconfirmed save or readback. A write may already be stored; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal or audit failure. A native write may already be stored; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 502)
+    ))]
+async fn update_server_event_level(
+    State(state): State<Arc<AdminState>>,
+    op: Operator,
+    Path(id): Path<String>,
+    body: Result<Json<EventTracingPatch>, axum::extract::rejection::JsonRejection>,
+) -> AppResult<Json<TelemetrySaveResult>> {
+    op.require(Capability::ManageServer)?;
+    let Json(patch) = body.map_err(|_| {
+        AppError::invalid(
+            "server.invalid_telemetry",
+            "Invalid telemetry settings patch",
+        )
+    })?;
+    audit::run(
+        &state.db,
+        &op,
+        "server.telemetry.event-level.update",
+        &id,
+        json!({"level": patch.level}),
+        async {
+            telemetry::update_event_level(&state.stalwart, &id, patch.level).await?;
+            let observed = state.metrics.scrape().await.source_state;
+            let telemetry = telemetry::read(&state.stalwart, observed)
+                .await
+                .map_err(|_| save_unknown())?;
+            Ok(Json(TelemetrySaveResult {
+                activation: Activation::PendingReload,
+                telemetry,
+            }))
+        },
+    )
+    .await
+}
+
+/// Delete one event override and verify it is gone.
+#[utoipa::path(delete, path = "/api/v1/server/telemetry/event-levels/{id}", tag = "server",
+    params(("id" = String, Path, description = "Native event-level ID")),
+    responses(
+        (status = 200, body = TelemetrySaveResult), (status = 403),
+        (status = 404, description = "Unknown event override"),
+        (status = 409, description = "Unconfirmed deletion. The override may already be gone; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 500, description = "Internal or audit failure. A native write may already be stored; re-read before retrying.", body = crate::error::ErrorBody),
+        (status = 502)
+    ))]
+async fn delete_server_event_level(
+    State(state): State<Arc<AdminState>>,
+    op: Operator,
+    Path(id): Path<String>,
+) -> AppResult<Json<TelemetrySaveResult>> {
+    op.require(Capability::ManageServer)?;
+    audit::run(
+        &state.db,
+        &op,
+        "server.telemetry.event-level.delete",
+        &id,
+        json!({}),
+        async {
+            telemetry::delete_event_level(&state.stalwart, &id).await?;
+            let observed = state.metrics.scrape().await.source_state;
+            let telemetry = telemetry::read(&state.stalwart, observed)
+                .await
+                .map_err(|_| save_unknown())?;
+            Ok(Json(TelemetrySaveResult {
+                activation: Activation::PendingReload,
+                telemetry,
+            }))
+        },
+    )
+    .await
+}
+
 /// Save one singleton's dirty properties. No implicit reload; success requires acknowledgement and readback.
 /// Failure after a write can mean the values were saved; reload and re-read before retrying.
 #[utoipa::path(patch, path = "/api/v1/server/settings", tag = "server", request_body = SettingsPatch,
@@ -281,13 +563,6 @@ async fn save_server_settings(
         },
     )
     .await
-}
-
-fn save_unknown() -> AppError {
-    AppError::conflict(
-        "server.save_unknown",
-        "The write may have been saved; read settings before retrying. Activation is unknown",
-    )
 }
 
 /// Explicit predefined action; acknowledgement does not guarantee runtime activation.
@@ -431,6 +706,27 @@ mod tests {
             document["components"]["schemas"]["Activation"]["enum"],
             json!(["unknown", "pending_reload", "pending_restart"])
         );
+    }
+
+    #[test]
+    fn cluster_inventory_is_a_typed_read_only_get() {
+        let document = serde_json::to_value(Api::openapi()).unwrap();
+        let operation = &document["paths"]["/api/v1/server/cluster"]["get"];
+        assert_eq!(
+            operation["responses"]["200"]["content"]["application/json"]["schema"]["$ref"],
+            "#/components/schemas/ClusterView"
+        );
+        assert!(operation["requestBody"].is_null());
+        assert_eq!(
+            document["components"]["schemas"]["ClusterNodeStatus"]["enum"],
+            json!(["active", "stale", "inactive"])
+        );
+        let node = &document["components"]["schemas"]["ClusterNodeView"]["properties"];
+        assert_eq!(node["nodeId"]["minimum"].as_f64(), Some(0.0));
+        assert_eq!(node["nodeId"]["maximum"].as_f64(), Some(65535.0));
+        assert!(node["hostname"].is_object());
+        assert!(node["lastRenewal"].is_object());
+        assert!(node["status"].is_object());
     }
 
     #[test]

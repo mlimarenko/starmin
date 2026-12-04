@@ -4,7 +4,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTheme } from 'next-themes'
 import { Link, Outlet, useNavigate, useRouter } from '@tanstack/react-router'
 import {
+  Building2,
   ChevronDown,
+  ClipboardList,
   LayoutDashboard,
   ListOrdered,
   LogOut,
@@ -50,7 +52,9 @@ const NAV: NavItem[] = [
   { to: '/', labelKey: 'nav.dashboard', icon: LayoutDashboard, exact: true },
   { to: '/mailboxes', labelKey: 'nav.mailboxes', icon: Mail },
   { to: '/lists', labelKey: 'nav.lists', icon: ListOrdered },
+  { to: '/native-directory', labelKey: 'nav.nativeDirectory', icon: Building2 },
   { to: '/queue', labelKey: 'nav.queue', icon: Send },
+  { to: '/tasks', labelKey: 'nav.tasks', icon: ClipboardList },
   { to: '/spam', labelKey: 'nav.spam', icon: ShieldAlert },
   { to: '/server', labelKey: 'nav.server', icon: Server },
   { to: '/audit', labelKey: 'nav.audit', icon: ScrollText },
@@ -64,7 +68,7 @@ function visibleNav(me: Me): NavItem[] {
     if (item.to === '/') return me.can_view_metrics
     if (item.to === '/queue') return me.can_view_queue
     if (item.to === '/spam') return me.can_view_spam
-    if (item.to === '/server') return me.can_view_server
+    if (item.to === '/server' || item.to === '/tasks') return me.can_view_server
     if (item.to === '/audit') return me.can_view_audit
     if (item.to === '/branding') return me.can_manage_branding
     if (item.to === '/access') return me.can_manage_users

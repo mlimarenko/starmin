@@ -21,7 +21,7 @@ use sqlx::PgPool;
 use url::Url;
 
 use super::random_token;
-use crate::config::{OidcSettings, read_secret};
+use crate::config::{AdminBasePath, OidcSettings, read_secret};
 use crate::error::{AppError, AppResult};
 
 const LOGIN_TTL_MINUTES: i32 = 10;
@@ -30,6 +30,7 @@ pub(crate) struct Sso {
     cfg: OidcSettings,
     client_secret: String,
     redirect_uri: Url,
+    base_path: AdminBasePath,
     http: reqwest::Client,
     endpoints: tokio::sync::OnceCell<Endpoints>,
 }
@@ -85,13 +86,18 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
 }
 
 impl Sso {
-    pub(crate) fn new(cfg: &OidcSettings, public_origin: &Url) -> std::io::Result<Self> {
+    pub(crate) fn new(
+        cfg: &OidcSettings,
+        public_origin: &Url,
+        base_path: &AdminBasePath,
+    ) -> std::io::Result<Self> {
         cfg.validate()?;
         Ok(Self {
             client_secret: read_secret(&cfg.client_secret_file)?,
             redirect_uri: public_origin
-                .join("/api/v1/auth/sso/callback")
+                .join(&base_path.path("/api/v1/auth/sso/callback"))
                 .map_err(std::io::Error::other)?,
+            base_path: base_path.clone(),
             http: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(Duration::from_secs(15))
@@ -149,7 +155,11 @@ impl Sso {
         )
         .bind(&state)
         .bind(&verifier)
-        .bind(safe_return_to(return_to))
+        .bind(safe_return_to(
+            return_to,
+            &self.redirect_uri,
+            &self.base_path,
+        ))
         .bind(binding_hash(&binding))
         .execute(db)
         .await?;
@@ -256,7 +266,10 @@ impl Sso {
             .json()
             .await
             .map_err(AppError::upstream)?;
-        Ok((self.identity(&info)?, return_to))
+        Ok((
+            self.identity(&info)?,
+            safe_return_to(&return_to, &self.redirect_uri, &self.base_path),
+        ))
     }
 
     fn identity(&self, info: &Value) -> AppResult<Identity> {
@@ -287,16 +300,24 @@ impl Sso {
     }
 }
 
-/// Return target after sign-in: a path inside the panel only, never another site.
-pub(crate) fn safe_return_to(value: &str) -> String {
+fn safe_return_to(value: &str, origin: &Url, base_path: &AdminBasePath) -> String {
+    let panel_root = base_path.path("/");
     if value.starts_with('/')
         && !value.starts_with("//")
         && !value.contains('\\')
+        && value.len() <= 2048
         && !value.chars().any(char::is_control)
+        && let Ok(url) = origin.join(value)
+        && url.origin() == origin.origin()
+        && url.path().starts_with(&panel_root)
+        && !url.path().starts_with("//")
+        && !["%2f", "%5c", "%25"]
+            .iter()
+            .any(|separator| url.path().to_ascii_lowercase().contains(separator))
     {
-        value.to_owned()
+        url[url::Position::BeforePath..].to_owned()
     } else {
-        "/".to_owned()
+        panel_root
     }
 }
 
@@ -317,7 +338,12 @@ mod tests {
 
     #[test]
     fn group_admission_is_exact_and_strict() {
-        let sso = Sso::new(&cfg(), &"https://panel.example.com".parse().unwrap()).unwrap();
+        let sso = Sso::new(
+            &cfg(),
+            &"https://panel.example.com".parse().unwrap(),
+            &AdminBasePath::default(),
+        )
+        .unwrap();
         let identity = sso
             .identity(&serde_json::json!({"sub":"same", "groups":["/starmin", "/admins"]}))
             .unwrap();
@@ -344,23 +370,48 @@ mod tests {
         for issuer in ["urn:starmin:local", "file:///identity"] {
             let mut cfg = cfg();
             cfg.issuer_url = issuer.parse().unwrap();
-            assert!(Sso::new(&cfg, &origin).is_err());
+            assert!(Sso::new(&cfg, &origin, &AdminBasePath::default()).is_err());
         }
         for group in ["", "  "] {
             let mut cfg = cfg();
             cfg.allowed_group = group.into();
-            assert!(Sso::new(&cfg, &origin).is_err());
+            assert!(Sso::new(&cfg, &origin, &AdminBasePath::default()).is_err());
         }
     }
 
     #[test]
     fn return_to_stays_inside() {
-        assert_eq!(safe_return_to("/accounts/ko"), "/accounts/ko");
-        assert_eq!(safe_return_to("//evil.example/"), "/");
-        assert_eq!(safe_return_to("https://evil.example/"), "/");
-        assert_eq!(safe_return_to("/\\evil"), "/");
-        assert_eq!(safe_return_to("/\n/evil.example"), "/");
-        assert_eq!(safe_return_to("/\r/evil.example"), "/");
+        let origin = "https://panel.example.com".parse().unwrap();
+        let root = AdminBasePath::default();
+        let admin = AdminBasePath::try_from("/admin".to_owned()).unwrap();
+        assert_eq!(
+            safe_return_to("/mailboxes/ko", &origin, &root),
+            "/mailboxes/ko"
+        );
+        assert_eq!(
+            safe_return_to("/admin/server?tab=logs#result", &origin, &admin),
+            "/admin/server?tab=logs#result",
+        );
+        for invalid in [
+            "//example.org/",
+            "/path/..//example.org/",
+            "https://example.org/",
+            "/\\example.org",
+            "/\n/example.org",
+            "/\r/example.org",
+        ] {
+            assert_eq!(safe_return_to(invalid, &origin, &root), "/");
+            assert_eq!(safe_return_to(invalid, &origin, &admin), "/admin/");
+        }
+        for outside in [
+            "/account/",
+            "/administration/",
+            "/admin/../account",
+            "/admin/%2e%2e/account",
+            "/admin/%2f..%2faccount",
+        ] {
+            assert_eq!(safe_return_to(outside, &origin, &admin), "/admin/");
+        }
     }
 
     #[test]
@@ -409,13 +460,17 @@ mod database_tests {
     }
 
     impl MockOidc {
-        async fn new() -> Self {
+        async fn new(base_path: &AdminBasePath) -> Self {
             let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
             let issuer = format!("http://{}", listener.local_addr().unwrap());
             let profile = std::sync::Arc::new(tokio::sync::Mutex::new(
                 serde_json::json!({"sub":random_token(), "preferred_username":"support", "groups":["/starmin", "/admins"]}),
             ));
             let discovery = serde_json::json!({"authorization_endpoint":format!("{issuer}/authorize"), "token_endpoint":format!("{issuer}/token"), "userinfo_endpoint":format!("{issuer}/userinfo")});
+            let expected_callback = format!(
+                "https://panel.example.com{}",
+                base_path.path("/api/v1/auth/sso/callback")
+            );
             let router = axum::Router::new()
                 .route(
                     "/.well-known/openid-configuration",
@@ -427,11 +482,12 @@ mod database_tests {
                 .route(
                     "/token",
                     axum::routing::post(
-                        |axum::Form(form): axum::Form<
+                        move |axum::Form(form): axum::Form<
                             std::collections::HashMap<String, String>,
                         >| async move {
                             assert_eq!(form["grant_type"], "authorization_code");
                             assert_ne!(form["code_verifier"].len(), 0);
+                            assert_eq!(form["redirect_uri"], expected_callback);
                             axum::Json(serde_json::json!({"access_token":"mock-token"}))
                         },
                     ),
@@ -457,7 +513,12 @@ mod database_tests {
                 groups_claim: "groups".into(),
                 allowed_group: "/starmin".into(),
             };
-            let sso = Sso::new(&cfg, &"https://panel.example.com".parse().unwrap()).unwrap();
+            let sso = Sso::new(
+                &cfg,
+                &"https://panel.example.com".parse().unwrap(),
+                base_path,
+            )
+            .unwrap();
             Self {
                 sso,
                 profile,
@@ -475,21 +536,26 @@ mod database_tests {
     #[tokio::test]
     async fn mock_oidc_admission_never_grants_roles_and_known_users_still_need_the_group() {
         let Some(db) = pool().await else { return };
-        let mock = MockOidc::new().await;
+        let base = AdminBasePath::try_from("/admin".to_owned()).unwrap();
+        let mock = MockOidc::new(&base).await;
         let sso = &mock.sso;
         let profile = &mock.profile;
-        let first = sso.start(&db, "/users").await.unwrap();
+        let first = sso.start(&db, "/admin/access?view=users").await.unwrap();
         assert!(
             first
                 .authorize_url
                 .query_pairs()
                 .any(|(key, value)| key == "code_challenge_method" && value == "S256")
         );
+        assert!(first.authorize_url.query_pairs().any(|(key, value)| {
+            key == "redirect_uri"
+                && value == "https://panel.example.com/admin/api/v1/auth/sso/callback"
+        }));
         let (identity, return_to) = sso
             .finish(&db, "code", &first.state, Some(&first.binding))
             .await
             .unwrap();
-        assert_eq!(return_to, "/users");
+        assert_eq!(return_to, "/admin/access?view=users");
         let id = crate::auth::admit_sso(&db, &identity).await.unwrap();
         assert_eq!(
             sqlx::query_scalar::<_, String>("SELECT role FROM users WHERE id = $1")
@@ -564,7 +630,12 @@ mod database_tests {
             groups_claim: "groups".into(),
             allowed_group: "/starmin".into(),
         };
-        Sso::new(&cfg, &"https://panel.example.com".parse().unwrap()).unwrap()
+        Sso::new(
+            &cfg,
+            &"https://panel.example.com".parse().unwrap(),
+            &AdminBasePath::default(),
+        )
+        .unwrap()
     }
 
     /// A pool for these tests, or `None` when `DATABASE_URL` is unset. Each test then returns

@@ -215,10 +215,10 @@ function ListsPage() {
     'lists',
     [
       { id: 'email', header: t('lists.email') },
-      { id: 'description', header: t('lists.description'), className: 'hidden md:table-cell' },
+      { id: 'description', header: t('lists.description') },
       { id: 'member_count', header: t('lists.members'), dataType: 'number' },
-      { id: 'aliases', header: t('lists.aliasesLabel'), className: 'hidden lg:table-cell' },
-      { id: 'domain', header: t('mailboxes.domain'), className: 'hidden xl:table-cell' },
+      { id: 'aliases', header: t('lists.aliasesLabel') },
+      { id: 'domain', header: t('mailboxes.domain') },
     ],
     search,
     (next) => void navigate({ search: next }),
@@ -294,18 +294,18 @@ function ListsPage() {
                     {list.email}
                   </Link>
                 </TableCell>
-                <TableCell className="hidden max-w-64 truncate md:table-cell">
+                <TableCell className="max-w-64 truncate">
                   {list.description || <span className="text-muted-foreground">—</span>}
                 </TableCell>
                 <TableCell className="tabular-nums">{list.member_count}</TableCell>
-                <TableCell className="hidden lg:table-cell">
+                <TableCell>
                   {list.aliases.length > 0 ? (
                     <span className="tabular-nums">{list.aliases.length}</span>
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="hidden xl:table-cell">{list.domain}</TableCell>
+                <TableCell>{list.domain}</TableCell>
               </TableRow>
             ))}
           </RemoteTableBody>

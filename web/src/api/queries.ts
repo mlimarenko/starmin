@@ -15,6 +15,7 @@ import type {
   AuditQuery,
   ListQuery,
   MessageQuery,
+  NativeDirectoryQuery,
   MetricsWindow,
   QueueQuery,
   ReportKind,
@@ -29,6 +30,13 @@ export const queryKeys = {
   audit: (filters: AuditQuery) => ['audit', filters] as const,
   lists: (filters: ListQuery) => ['lists', filters] as const,
   list: (id: string) => ['lists', id] as const,
+  nativeGroups: (filters: NativeDirectoryQuery) => ['native-groups', filters] as const,
+  nativeGroup: (id: string) => ['native-groups', 'detail', id] as const,
+  nativeResources: (filters: NativeDirectoryQuery) => ['native-resources', filters] as const,
+  nativeRoles: (filters: NativeDirectoryQuery) => ['native-roles', filters] as const,
+  nativeOAuthClients: (filters: NativeDirectoryQuery) => ['native-oauth-clients', filters] as const,
+  nativeRole: (id: string) => ['native-roles', 'detail', id] as const,
+  nativeOAuthClient: (id: string) => ['native-oauth-clients', 'detail', id] as const,
   listUpdate: (id?: string) => ['lists', id, 'update'] as const,
   listAdmission: (id: string) => ['lists', id, 'admission'] as const,
   listAdmissionUpdate: (id: string) => ['list-admission-update', id] as const,
@@ -399,6 +407,105 @@ function useMutationFeedback<TData = unknown>(mutationKey: readonly unknown[]) {
     (latest, state) => (!latest || state.mutationId > latest.mutationId ? state : latest),
     undefined,
   )
+}
+
+export function useNativeGroups(filters: NativeDirectoryQuery) {
+  return useQuery({
+    queryKey: queryKeys.nativeGroups(filters),
+    queryFn: () => api.nativeGroups(filters),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useNativeGroup(id: string) {
+  return useQuery({
+    queryKey: queryKeys.nativeGroup(id),
+    queryFn: () => api.nativeGroup(id),
+    retry: false,
+    staleTime: 0,
+  })
+}
+
+export function useNativeResources(filters: NativeDirectoryQuery) {
+  return useQuery({
+    queryKey: queryKeys.nativeResources(filters),
+    queryFn: () => api.nativeResources(filters),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useNativeRoles(filters: NativeDirectoryQuery) {
+  return useQuery({
+    queryKey: queryKeys.nativeRoles(filters),
+    queryFn: () => api.nativeRoles(filters),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useNativeOAuthClients(filters: NativeDirectoryQuery) {
+  return useQuery({
+    queryKey: queryKeys.nativeOAuthClients(filters),
+    queryFn: () => api.nativeOAuthClients(filters),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useNativeRole(id: string) {
+  return useQuery({
+    queryKey: queryKeys.nativeRole(id),
+    queryFn: () => api.nativeRole(id),
+    retry: false,
+    staleTime: 0,
+  })
+}
+
+export function useNativeOAuthClient(id: string) {
+  return useQuery({
+    queryKey: queryKeys.nativeOAuthClient(id),
+    queryFn: () => api.nativeOAuthClient(id),
+    retry: false,
+    staleTime: 0,
+  })
+}
+
+export function useNativeDirectoryMutations() {
+  const invalidate = useInvalidate()
+  const refresh = () => invalidate([['native-groups'], ['native-resources'], ['accounts']])
+  return {
+    createGroup: useMutation({
+      mutationFn: api.createNativeGroup,
+      onSuccess: refresh,
+    }),
+    updateGroup: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: api.UpdateGroup }) =>
+        api.updateNativeGroup(id, body),
+      onSuccess: refresh,
+    }),
+    updateGroupMember: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: api.UpdateGroupMember }) =>
+        api.updateNativeGroupMember(id, body),
+      onSettled: refresh,
+    }),
+    removeGroup: useMutation({
+      mutationFn: ({ id, confirm }: { id: string; confirm: string }) =>
+        api.deleteNativeGroup(id, confirm),
+      onSuccess: refresh,
+    }),
+    createResource: useMutation({
+      mutationFn: api.createNativeResource,
+      onSuccess: refresh,
+    }),
+    updateResource: useMutation({
+      mutationFn: ({ id, body }: { id: string; body: api.UpdateResource }) =>
+        api.updateNativeResource(id, body),
+      onSuccess: refresh,
+    }),
+    removeResource: useMutation({
+      mutationFn: ({ id, confirm }: { id: string; confirm: string }) =>
+        api.deleteNativeResource(id, confirm),
+      onSuccess: refresh,
+    }),
+  }
 }
 
 export function useListMutations(id?: string) {

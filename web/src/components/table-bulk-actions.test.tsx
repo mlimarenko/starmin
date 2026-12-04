@@ -176,7 +176,7 @@ describe('TableBulkActions', () => {
 
     expect(html).toContain('role="group" aria-label="Actions"')
     expect(html).toContain('2 selected')
-    expect(html).toContain('(current page only)')
+    expect(html).toContain('>current page only<')
     expect(html).toContain('Delete items')
     expect(html).toContain('Export selected CSV')
   })

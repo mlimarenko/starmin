@@ -1,5 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import '@piping-space/ui/styles.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -16,7 +17,7 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.54 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -45,6 +46,15 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  --pui-fg: var(--foreground);
+  --pui-muted: var(--muted-foreground);
+  --pui-surface: var(--background);
+  --pui-soft: var(--muted);
+  --pui-highlight: var(--secondary);
+  --pui-border: var(--control-border);
+  --pui-focus: var(--control-focus);
+  --pui-radius: var(--radius);
+  --pui-panel-radius: var(--radius);
 }
 
 .dark {

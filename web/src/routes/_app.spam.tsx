@@ -6,7 +6,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { meQuery } from '@/api/queries'
 import { SpamTabSection } from '@/components/spam-sections'
 import { DEFAULT_SPAM_TAB, SPAM_TABS, parseSpamTab } from '@/components/spam-tabs'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@piping-space/ui'
 import { useI18n } from '@/i18n/provider'
 
 export const Route = createFileRoute('/_app/spam')({
@@ -53,15 +53,13 @@ function SpamPage() {
       </details>
 
       <Tabs value={tab} onValueChange={onTabChange}>
-        <div className="w-full min-w-0 overflow-x-auto overflow-y-hidden">
-          <TabsList className="flex w-max">
-            {SPAM_TABS.map((id) => (
-              <TabsTrigger key={id} value={id}>
-                {t(`spam.tabs.${id}`)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
+        <TabsList aria-label={t('spam.title')}>
+          {SPAM_TABS.map((id) => (
+            <TabsTrigger key={id} value={id}>
+              {t(`spam.tabs.${id}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         {SPAM_TABS.map((id) => {
           const keep = mounted.has(id)
           const active = id === tab

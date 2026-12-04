@@ -4,6 +4,16 @@ import { beforeEach, vi } from 'vitest'
 // Keep the browser API available to the real theme provider in every rendered test.
 beforeEach(() => {
   if (typeof window === 'undefined') return
+  if (typeof ResizeObserver === 'undefined') {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe = vi.fn()
+        unobserve = vi.fn()
+        disconnect = vi.fn()
+      },
+    )
+  }
   window.matchMedia = vi.fn((query: string): MediaQueryList => ({
     matches: false,
     media: query,

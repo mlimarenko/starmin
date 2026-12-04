@@ -5,7 +5,7 @@ import { Gauge, ListPlus, Lock, LockOpen, Trash2 } from 'lucide-react'
 import type { BulkRequest, BulkResponse } from '@/api/endpoints'
 import type { AddAccountsToListResult } from '@/api/queries'
 import type { BulkRunSummary } from '@/lib/bulk-runner'
-import { ActionGroup } from '@/components/ui/action-group'
+import { ActionGroup } from '@piping-space/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -164,10 +164,10 @@ export function MailboxBulkActions({
         <ActionGroup
           role="group"
           aria-label={t('mailboxes.bulk.actions')}
-          className="shrink-0 rounded-md border bg-background px-2 py-1.5"
+          className="shrink-0 border-b px-2 py-1.5"
         >
           <span className="text-sm font-medium">{t('common.selectedCount', { count })}</span>
-          <span className="text-xs text-muted-foreground">{t('common.selectionScopeHint')}</span>
+          <span className="text-sm text-muted-foreground">{t('common.selectionScopeHint')}</span>
           <Button size="xs" variant="ghost" disabled={pending} onClick={onClearSelection}>
             {t('mailboxes.bulk.clear')}
           </Button>

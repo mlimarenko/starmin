@@ -28,6 +28,24 @@ pub(crate) const ACCOUNT_PROPERTIES: &[&str] = &[
     "permissions",
     "aliases",
     "createdAt",
+    "memberGroupIds",
+    "roles",
+];
+/// Native fields of a Resource account. They exist from Stalwart 1.2.2, where
+/// `x:Account` gained the `Resource` variant; the pinned fixture image uses a newer release.
+pub(crate) const RESOURCE_PROPERTIES: &[&str] = &[
+    "name",
+    "domainId",
+    "emailAddress",
+    "description",
+    "@type",
+    "aliases",
+    "createdAt",
+    "kind",
+    "capacity",
+    "location",
+    "booking",
+    "delegateIds",
 ];
 pub(crate) const LIST_PROPERTIES: &[&str] = &[
     "name",
@@ -43,6 +61,7 @@ type Slot = Mutex<Option<(Instant, Vec<Value>)>>;
 #[derive(Default)]
 pub(crate) struct Directory {
     accounts: Slot,
+    resources: Slot,
     lists: Slot,
     domains: Slot,
 }
@@ -61,6 +80,20 @@ impl Directory {
     pub(crate) async fn lists(&self, stalwart: &Stalwart) -> AppResult<Vec<Value>> {
         cached(&self.lists, || {
             load_all(stalwart, "MailingList", LIST_PROPERTIES)
+        })
+        .await
+    }
+
+    /// Resource accounts only. Stalwart's query filter resolves the native `@type` variant,
+    /// so a version without `Resource` rejects the request instead of returning a wrong set.
+    pub(crate) async fn resources(&self, stalwart: &Stalwart) -> AppResult<Vec<Value>> {
+        cached(&self.resources, || {
+            load_filtered(
+                stalwart,
+                "Account",
+                json!({ "@type": "Resource" }),
+                RESOURCE_PROPERTIES,
+            )
         })
         .await
     }
@@ -97,6 +130,7 @@ impl Directory {
     /// Drop cached lists after a change.
     pub(crate) async fn invalidate(&self) {
         *self.accounts.lock().await = None;
+        *self.resources.lock().await = None;
         *self.lists.lock().await = None;
         *self.domains.lock().await = None;
     }
@@ -160,12 +194,22 @@ pub(crate) async fn load_all(
     object: &str,
     properties: &[&str],
 ) -> AppResult<Vec<Value>> {
+    load_filtered(stalwart, object, json!({}), properties).await
+}
+
+/// Read the objects matching one native filter, sorted by email address (or name).
+async fn load_filtered(
+    stalwart: &Stalwart,
+    object: &str,
+    filter: Value,
+    properties: &[&str],
+) -> AppResult<Vec<Value>> {
     // A paged query without a sort returns pages in unstable order (duplicates and gaps);
     // without `limit` Stalwart returns all ids in one response.
     let query = stalwart
         .manage(
             &format!("x:{object}/query"),
-            json!({ "filter": {}, "calculateTotal": true }),
+            json!({ "filter": filter, "calculateTotal": true }),
         )
         .await?;
     let ids = query["ids"].as_array().cloned().unwrap_or_default();

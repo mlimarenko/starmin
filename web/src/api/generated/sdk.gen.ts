@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AccountFacetsData, AccountFacetsResponses, AccountsCreateData, AccountsCreateErrors, AccountsCreateResponses, AccountsDeleteData, AccountsDeleteErrors, AccountsDeleteResponses, AccountsDetailsData, AccountsDetailsErrors, AccountsDetailsResponses, AccountsListData, AccountsListResponses, AccountsUpdateData, AccountsUpdateErrors, AccountsUpdateResponses, AttachmentData, AttachmentResponses, AuditFacetsData, AuditFacetsResponses, AuditListData, AuditListResponses, BlockedIpsData, BlockedIpsErrors, BlockedIpsResponses, BrandingFaviconData, BrandingFaviconDeleteData, BrandingFaviconDeleteErrors, BrandingFaviconDeleteResponses, BrandingFaviconErrors, BrandingFaviconPutData, BrandingFaviconPutErrors, BrandingFaviconPutResponses, BrandingFaviconResponses, BrandingGetData, BrandingGetResponses, BrandingPutData, BrandingPutErrors, BrandingPutResponses, BrandingResetData, BrandingResetErrors, BrandingResetResponses, BrandingSettingsData, BrandingSettingsErrors, BrandingSettingsResponses, BulkData, BulkErrors, BulkResponses, CleanupExecuteData, CleanupExecuteErrors, CleanupExecuteResponses, CleanupPreviewData, CleanupPreviewErrors, CleanupPreviewResponses, ConfigData, ConfigResponses, CreateDnsblServerData, CreateDnsblServerErrors, CreateDnsblServerResponses, CreateFileExtensionData, CreateFileExtensionErrors, CreateFileExtensionResponses, CreateSpamRuleData, CreateSpamRuleErrors, CreateSpamRuleResponses, CreateSpamTagData, CreateSpamTagErrors, CreateSpamTagResponses, DeleteDnsblServerData, DeleteDnsblServerErrors, DeleteDnsblServerResponses, DeleteFileExtensionData, DeleteFileExtensionErrors, DeleteFileExtensionResponses, DeleteRulesData, DeleteRulesResponses, DeleteSpamRuleData, DeleteSpamRuleErrors, DeleteSpamRuleResponses, DeleteSpamTagData, DeleteSpamTagErrors, DeleteSpamTagResponses, DomainsData, DomainsResponses, EndpointData, EndpointErrors, EndpointResponses, GetRulesData, GetRulesErrors, GetRulesResponses, HealthData, HealthResponses, ListFacetsData, ListFacetsResponses, ListsAdmissionData, ListsAdmissionErrors, ListsAdmissionResponses, ListsCreateData, ListsCreateErrors, ListsCreateResponses, ListsDeleteData, ListsDeleteErrors, ListsDeleteResponses, ListsDetailsData, ListsDetailsErrors, ListsDetailsResponses, ListsListData, ListsListResponses, ListsSetAdmissionData, ListsSetAdmissionErrors, ListsSetAdmissionResponses, ListsUpdateData, ListsUpdateErrors, ListsUpdateResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, MailboxesData, MailboxesResponses, MeData, MeErrors, MeResponses, MessageData, MessageErrors, MessageResponses, MessagesData, MessagesResponses, OverviewData, OverviewResponses, PatchDnsblServerData, PatchDnsblServerErrors, PatchDnsblServerResponses, PatchDnsblSettingsData, PatchDnsblSettingsErrors, PatchDnsblSettingsResponses, PatchFileExtensionData, PatchFileExtensionErrors, PatchFileExtensionResponses, PatchSpamClassifierData, PatchSpamClassifierErrors, PatchSpamClassifierResponses, PatchSpamPyzorData, PatchSpamPyzorErrors, PatchSpamPyzorResponses, PatchSpamRuleData, PatchSpamRuleErrors, PatchSpamRuleResponses, PatchSpamTagData, PatchSpamTagErrors, PatchSpamTagResponses, PutRulesData, PutRulesErrors, PutRulesResponses, QueueDeleteData, QueueDeleteErrors, QueueDeleteResponses, QueueDetailsData, QueueDetailsErrors, QueueDetailsResponses, QueueFacetsData, QueueFacetsResponses, QueueListData, QueueListResponses, RawData, RawResponses, ReportsData, ReportsErrors, ReportsResponses, RetryData, RetryErrors, RetryResponses, RunServerActionData, RunServerActionErrors, RunServerActionResponses, RunServerDiagnosticData, RunServerDiagnosticErrors, RunServerDiagnosticResponses, SaveServerSettingsData, SaveServerSettingsErrors, SaveServerSettingsResponses, SaveSpamSettingsData, SaveSpamSettingsErrors, SaveSpamSettingsResponses, SeriesData, SeriesErrors, SeriesResponses, ServerLogsData, ServerLogsErrors, ServerLogsResponses, ServerSettingsData, ServerSettingsErrors, ServerSettingsResponses, SetLockData, SetLockResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SpamClassifierData, SpamClassifierErrors, SpamClassifierResponses, SpamDnsblData, SpamDnsblErrors, SpamDnsblResponses, SpamFileExtensionsData, SpamFileExtensionsErrors, SpamFileExtensionsResponses, SpamLlmData, SpamLlmErrors, SpamLlmResponses, SpamPyzorData, SpamPyzorErrors, SpamPyzorResponses, SpamRulesData, SpamRulesErrors, SpamRulesResponses, SpamSettingsData, SpamSettingsErrors, SpamSettingsResponses, SpamTagsData, SpamTagsErrors, SpamTagsResponses, SsoCallbackData, SsoStartData, TokenCreateData, TokenCreateErrors, TokenCreateResponses, TokenListData, TokenListErrors, TokenListResponses, TokenRevokeData, TokenRevokeErrors, TokenRevokeResponses, UnblockIpData, UnblockIpErrors, UnblockIpResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UsersData, UsersErrors, UsersResponses } from './types.gen';
+import type { AccountFacetsData, AccountFacetsResponses, AccountsCreateData, AccountsCreateErrors, AccountsCreateResponses, AccountsDeleteData, AccountsDeleteErrors, AccountsDeleteResponses, AccountsDetailsData, AccountsDetailsErrors, AccountsDetailsResponses, AccountsListData, AccountsListResponses, AccountsUpdateData, AccountsUpdateErrors, AccountsUpdateResponses, AttachmentData, AttachmentResponses, AuditFacetsData, AuditFacetsResponses, AuditListData, AuditListResponses, BlockedIpsData, BlockedIpsErrors, BlockedIpsResponses, BrandingFaviconData, BrandingFaviconDeleteData, BrandingFaviconDeleteErrors, BrandingFaviconDeleteResponses, BrandingFaviconErrors, BrandingFaviconPutData, BrandingFaviconPutErrors, BrandingFaviconPutResponses, BrandingFaviconResponses, BrandingGetData, BrandingGetResponses, BrandingPutData, BrandingPutErrors, BrandingPutResponses, BrandingResetData, BrandingResetErrors, BrandingResetResponses, BrandingSettingsData, BrandingSettingsErrors, BrandingSettingsResponses, BulkData, BulkErrors, BulkResponses, CleanupExecuteData, CleanupExecuteErrors, CleanupExecuteResponses, CleanupPreviewData, CleanupPreviewErrors, CleanupPreviewResponses, ConfigData, ConfigResponses, CreateDnsblServerData, CreateDnsblServerErrors, CreateDnsblServerResponses, CreateFileExtensionData, CreateFileExtensionErrors, CreateFileExtensionResponses, CreateServerEventLevelData, CreateServerEventLevelErrors, CreateServerEventLevelResponses, CreateSpamRuleData, CreateSpamRuleErrors, CreateSpamRuleResponses, CreateSpamTagData, CreateSpamTagErrors, CreateSpamTagResponses, DeleteDnsblServerData, DeleteDnsblServerErrors, DeleteDnsblServerResponses, DeleteFileExtensionData, DeleteFileExtensionErrors, DeleteFileExtensionResponses, DeleteRulesData, DeleteRulesResponses, DeleteServerEventLevelData, DeleteServerEventLevelErrors, DeleteServerEventLevelResponses, DeleteSpamRuleData, DeleteSpamRuleErrors, DeleteSpamRuleResponses, DeleteSpamTagData, DeleteSpamTagErrors, DeleteSpamTagResponses, DomainsData, DomainsResponses, EndpointData, EndpointErrors, EndpointResponses, GetRulesData, GetRulesErrors, GetRulesResponses, HealthData, HealthResponses, ListFacetsData, ListFacetsResponses, ListsAdmissionData, ListsAdmissionErrors, ListsAdmissionResponses, ListsCreateData, ListsCreateErrors, ListsCreateResponses, ListsDeleteData, ListsDeleteErrors, ListsDeleteResponses, ListsDetailsData, ListsDetailsErrors, ListsDetailsResponses, ListsListData, ListsListResponses, ListsSetAdmissionData, ListsSetAdmissionErrors, ListsSetAdmissionResponses, ListsUpdateData, ListsUpdateErrors, ListsUpdateResponses, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutResponses, MailboxesData, MailboxesResponses, MeData, MeErrors, MeResponses, MessageData, MessageErrors, MessageResponses, MessagesData, MessagesResponses, NativeDomainCreateData, NativeDomainCreateErrors, NativeDomainCreateResponses, NativeDomainDnsZoneData, NativeDomainDnsZoneErrors, NativeDomainDnsZoneResponses, NativeDomainInventoryData, NativeDomainInventoryErrors, NativeDomainInventoryResponses, NativeDomainUpdateData, NativeDomainUpdateErrors, NativeDomainUpdateResponses, NativeGroupsCreateData, NativeGroupsCreateErrors, NativeGroupsCreateResponses, NativeGroupsDeleteData, NativeGroupsDeleteErrors, NativeGroupsDeleteResponses, NativeGroupsDetailsData, NativeGroupsDetailsErrors, NativeGroupsDetailsResponses, NativeGroupsFacetsData, NativeGroupsFacetsResponses, NativeGroupsListData, NativeGroupsListResponses, NativeGroupsUpdateData, NativeGroupsUpdateErrors, NativeGroupsUpdateMemberData, NativeGroupsUpdateMemberErrors, NativeGroupsUpdateMemberResponses, NativeGroupsUpdateResponses, NativeOauthClientsDetailsData, NativeOauthClientsDetailsErrors, NativeOauthClientsDetailsResponses, NativeOauthClientsFacetsData, NativeOauthClientsFacetsResponses, NativeOauthClientsListData, NativeOauthClientsListResponses, NativeResourcesCreateData, NativeResourcesCreateErrors, NativeResourcesCreateResponses, NativeResourcesDeleteData, NativeResourcesDeleteErrors, NativeResourcesDeleteResponses, NativeResourcesDetailsData, NativeResourcesDetailsErrors, NativeResourcesDetailsResponses, NativeResourcesFacetsData, NativeResourcesFacetsResponses, NativeResourcesListData, NativeResourcesListResponses, NativeResourcesUpdateData, NativeResourcesUpdateErrors, NativeResourcesUpdateResponses, NativeRolesDetailsData, NativeRolesDetailsErrors, NativeRolesDetailsResponses, NativeRolesFacetsData, NativeRolesFacetsResponses, NativeRolesListData, NativeRolesListResponses, OverviewData, OverviewResponses, PatchDnsblServerData, PatchDnsblServerErrors, PatchDnsblServerResponses, PatchDnsblSettingsData, PatchDnsblSettingsErrors, PatchDnsblSettingsResponses, PatchFileExtensionData, PatchFileExtensionErrors, PatchFileExtensionResponses, PatchSpamClassifierData, PatchSpamClassifierErrors, PatchSpamClassifierResponses, PatchSpamPyzorData, PatchSpamPyzorErrors, PatchSpamPyzorResponses, PatchSpamRuleData, PatchSpamRuleErrors, PatchSpamRuleResponses, PatchSpamTagData, PatchSpamTagErrors, PatchSpamTagResponses, PutRulesData, PutRulesErrors, PutRulesResponses, QueueDeleteData, QueueDeleteErrors, QueueDeleteResponses, QueueDetailsData, QueueDetailsErrors, QueueDetailsResponses, QueueFacetsData, QueueFacetsResponses, QueueListData, QueueListResponses, RawData, RawResponses, ReportsData, ReportsErrors, ReportsResponses, RetryData, RetryErrors, RetryResponses, RunServerActionData, RunServerActionErrors, RunServerActionResponses, RunServerDiagnosticData, RunServerDiagnosticErrors, RunServerDiagnosticResponses, SaveServerSettingsData, SaveServerSettingsErrors, SaveServerSettingsResponses, SaveSpamSettingsData, SaveSpamSettingsErrors, SaveSpamSettingsResponses, SeriesData, SeriesErrors, SeriesResponses, ServerClusterData, ServerClusterErrors, ServerClusterResponses, ServerLogsData, ServerLogsErrors, ServerLogsResponses, ServerSettingsData, ServerSettingsErrors, ServerSettingsResponses, ServerTelemetryData, ServerTelemetryErrors, ServerTelemetryResponses, ServerTlsData, ServerTlsErrors, ServerTlsResponses, SetLockData, SetLockResponses, SetPasswordData, SetPasswordErrors, SetPasswordResponses, SpamClassifierData, SpamClassifierErrors, SpamClassifierResponses, SpamDnsblData, SpamDnsblErrors, SpamDnsblResponses, SpamFileExtensionsData, SpamFileExtensionsErrors, SpamFileExtensionsResponses, SpamLlmData, SpamLlmErrors, SpamLlmResponses, SpamPyzorData, SpamPyzorErrors, SpamPyzorResponses, SpamRulesData, SpamRulesErrors, SpamRulesResponses, SpamSettingsData, SpamSettingsErrors, SpamSettingsResponses, SpamTagsData, SpamTagsErrors, SpamTagsResponses, SsoCallbackData, SsoStartData, TasksIndexData, TasksIndexErrors, TasksIndexResponses, TasksListData, TasksListErrors, TasksListResponses, TasksReportDeleteData, TasksReportDeleteErrors, TasksReportDeleteResponses, TasksReportRescheduleData, TasksReportRescheduleErrors, TasksReportRescheduleResponses, TasksReportsData, TasksReportsErrors, TasksReportsResponses, TasksRescheduleData, TasksRescheduleErrors, TasksRescheduleResponses, TokenCreateData, TokenCreateErrors, TokenCreateResponses, TokenListData, TokenListErrors, TokenListResponses, TokenRevokeData, TokenRevokeErrors, TokenRevokeResponses, UnblockIpData, UnblockIpErrors, UnblockIpResponses, UpdateServerEventLevelData, UpdateServerEventLevelErrors, UpdateServerEventLevelResponses, UpdateServerTracerData, UpdateServerTracerErrors, UpdateServerTracerResponses, UpdateUserData, UpdateUserErrors, UpdateUserResponses, UsersData, UsersErrors, UsersResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -178,6 +178,38 @@ export const putRules = <ThrowOnError extends boolean = false>(options: Options<
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+export const nativeDomainInventory = <ThrowOnError extends boolean = false>(options?: Options<NativeDomainInventoryData, ThrowOnError>): RequestResult<NativeDomainInventoryResponses, NativeDomainInventoryErrors, ThrowOnError> => (options?.client ?? client).get<NativeDomainInventoryResponses, NativeDomainInventoryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/domains',
+    ...options
+});
+
+export const nativeDomainCreate = <ThrowOnError extends boolean = false>(options: Options<NativeDomainCreateData, ThrowOnError>): RequestResult<NativeDomainCreateResponses, NativeDomainCreateErrors, ThrowOnError> => (options.client ?? client).post<NativeDomainCreateResponses, NativeDomainCreateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/domains',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const nativeDomainUpdate = <ThrowOnError extends boolean = false>(options: Options<NativeDomainUpdateData, ThrowOnError>): RequestResult<NativeDomainUpdateResponses, NativeDomainUpdateErrors, ThrowOnError> => (options.client ?? client).patch<NativeDomainUpdateResponses, NativeDomainUpdateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/domains/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const nativeDomainDnsZone = <ThrowOnError extends boolean = false>(options: Options<NativeDomainDnsZoneData, ThrowOnError>): RequestResult<NativeDomainDnsZoneResponses, NativeDomainDnsZoneErrors, ThrowOnError> => (options.client ?? client).get<NativeDomainDnsZoneResponses, NativeDomainDnsZoneErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/admin/domains/{id}/dns-zone',
+    ...options
 });
 
 /**
@@ -403,6 +435,140 @@ export const series = <ThrowOnError extends boolean = false>(options?: Options<S
     ...options
 });
 
+export const nativeGroupsList = <ThrowOnError extends boolean = false>(options?: Options<NativeGroupsListData, ThrowOnError>): RequestResult<NativeGroupsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<NativeGroupsListResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/groups',
+    ...options
+});
+
+export const nativeGroupsCreate = <ThrowOnError extends boolean = false>(options: Options<NativeGroupsCreateData, ThrowOnError>): RequestResult<NativeGroupsCreateResponses, NativeGroupsCreateErrors, ThrowOnError> => (options.client ?? client).post<NativeGroupsCreateResponses, NativeGroupsCreateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/groups',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const nativeGroupsFacets = <ThrowOnError extends boolean = false>(options: Options<NativeGroupsFacetsData, ThrowOnError>): RequestResult<NativeGroupsFacetsResponses, unknown, ThrowOnError> => (options.client ?? client).get<NativeGroupsFacetsResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/groups/facets',
+    ...options
+});
+
+export const nativeGroupsDelete = <ThrowOnError extends boolean = false>(options: Options<NativeGroupsDeleteData, ThrowOnError>): RequestResult<NativeGroupsDeleteResponses, NativeGroupsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<NativeGroupsDeleteResponses, NativeGroupsDeleteErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/groups/{id}',
+    ...options
+});
+
+export const nativeGroupsDetails = <ThrowOnError extends boolean = false>(options: Options<NativeGroupsDetailsData, ThrowOnError>): RequestResult<NativeGroupsDetailsResponses, NativeGroupsDetailsErrors, ThrowOnError> => (options.client ?? client).get<NativeGroupsDetailsResponses, NativeGroupsDetailsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/groups/{id}',
+    ...options
+});
+
+export const nativeGroupsUpdate = <ThrowOnError extends boolean = false>(options: Options<NativeGroupsUpdateData, ThrowOnError>): RequestResult<NativeGroupsUpdateResponses, NativeGroupsUpdateErrors, ThrowOnError> => (options.client ?? client).patch<NativeGroupsUpdateResponses, NativeGroupsUpdateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/groups/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const nativeGroupsUpdateMember = <ThrowOnError extends boolean = false>(options: Options<NativeGroupsUpdateMemberData, ThrowOnError>): RequestResult<NativeGroupsUpdateMemberResponses, NativeGroupsUpdateMemberErrors, ThrowOnError> => (options.client ?? client).patch<NativeGroupsUpdateMemberResponses, NativeGroupsUpdateMemberErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/groups/{id}/members',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const nativeOauthClientsList = <ThrowOnError extends boolean = false>(options?: Options<NativeOauthClientsListData, ThrowOnError>): RequestResult<NativeOauthClientsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<NativeOauthClientsListResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/oauth-clients',
+    ...options
+});
+
+export const nativeOauthClientsFacets = <ThrowOnError extends boolean = false>(options: Options<NativeOauthClientsFacetsData, ThrowOnError>): RequestResult<NativeOauthClientsFacetsResponses, unknown, ThrowOnError> => (options.client ?? client).get<NativeOauthClientsFacetsResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/oauth-clients/facets',
+    ...options
+});
+
+export const nativeOauthClientsDetails = <ThrowOnError extends boolean = false>(options: Options<NativeOauthClientsDetailsData, ThrowOnError>): RequestResult<NativeOauthClientsDetailsResponses, NativeOauthClientsDetailsErrors, ThrowOnError> => (options.client ?? client).get<NativeOauthClientsDetailsResponses, NativeOauthClientsDetailsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/oauth-clients/{id}',
+    ...options
+});
+
+export const nativeResourcesList = <ThrowOnError extends boolean = false>(options?: Options<NativeResourcesListData, ThrowOnError>): RequestResult<NativeResourcesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<NativeResourcesListResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/resources',
+    ...options
+});
+
+export const nativeResourcesCreate = <ThrowOnError extends boolean = false>(options: Options<NativeResourcesCreateData, ThrowOnError>): RequestResult<NativeResourcesCreateResponses, NativeResourcesCreateErrors, ThrowOnError> => (options.client ?? client).post<NativeResourcesCreateResponses, NativeResourcesCreateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/resources',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const nativeResourcesFacets = <ThrowOnError extends boolean = false>(options: Options<NativeResourcesFacetsData, ThrowOnError>): RequestResult<NativeResourcesFacetsResponses, unknown, ThrowOnError> => (options.client ?? client).get<NativeResourcesFacetsResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/resources/facets',
+    ...options
+});
+
+export const nativeResourcesDelete = <ThrowOnError extends boolean = false>(options: Options<NativeResourcesDeleteData, ThrowOnError>): RequestResult<NativeResourcesDeleteResponses, NativeResourcesDeleteErrors, ThrowOnError> => (options.client ?? client).delete<NativeResourcesDeleteResponses, NativeResourcesDeleteErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/resources/{id}',
+    ...options
+});
+
+export const nativeResourcesDetails = <ThrowOnError extends boolean = false>(options: Options<NativeResourcesDetailsData, ThrowOnError>): RequestResult<NativeResourcesDetailsResponses, NativeResourcesDetailsErrors, ThrowOnError> => (options.client ?? client).get<NativeResourcesDetailsResponses, NativeResourcesDetailsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/resources/{id}',
+    ...options
+});
+
+export const nativeResourcesUpdate = <ThrowOnError extends boolean = false>(options: Options<NativeResourcesUpdateData, ThrowOnError>): RequestResult<NativeResourcesUpdateResponses, NativeResourcesUpdateErrors, ThrowOnError> => (options.client ?? client).patch<NativeResourcesUpdateResponses, NativeResourcesUpdateErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/resources/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const nativeRolesList = <ThrowOnError extends boolean = false>(options?: Options<NativeRolesListData, ThrowOnError>): RequestResult<NativeRolesListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<NativeRolesListResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/roles',
+    ...options
+});
+
+export const nativeRolesFacets = <ThrowOnError extends boolean = false>(options: Options<NativeRolesFacetsData, ThrowOnError>): RequestResult<NativeRolesFacetsResponses, unknown, ThrowOnError> => (options.client ?? client).get<NativeRolesFacetsResponses, unknown, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/roles/facets',
+    ...options
+});
+
+export const nativeRolesDetails = <ThrowOnError extends boolean = false>(options: Options<NativeRolesDetailsData, ThrowOnError>): RequestResult<NativeRolesDetailsResponses, NativeRolesDetailsErrors, ThrowOnError> => (options.client ?? client).get<NativeRolesDetailsResponses, NativeRolesDetailsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/native/roles/{id}',
+    ...options
+});
+
 export const queueList = <ThrowOnError extends boolean = false>(options?: Options<QueueListData, ThrowOnError>): RequestResult<QueueListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<QueueListResponses, unknown, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/queue',
@@ -472,6 +638,15 @@ export const unblockIp = <ThrowOnError extends boolean = false>(options: Options
 });
 
 /**
+ * Read recorded native cluster-node leases. The registry does not probe live peer reachability.
+ */
+export const serverCluster = <ThrowOnError extends boolean = false>(options?: Options<ServerClusterData, ThrowOnError>): RequestResult<ServerClusterResponses, ServerClusterErrors, ThrowOnError> => (options?.client ?? client).get<ServerClusterResponses, ServerClusterErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/server/cluster',
+    ...options
+});
+
+/**
  * Runs a fixed synthetic fixture; no caller-supplied content or network target is accepted.
  */
 export const runServerDiagnostic = <ThrowOnError extends boolean = false>(options: Options<RunServerDiagnosticData, ThrowOnError>): RequestResult<RunServerDiagnosticResponses, RunServerDiagnosticErrors, ThrowOnError> => (options.client ?? client).post<RunServerDiagnosticResponses, RunServerDiagnosticErrors, ThrowOnError>({
@@ -514,6 +689,75 @@ export const saveServerSettings = <ThrowOnError extends boolean = false>(options
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Read native telemetry sources and the panel's observed Prometheus state.
+ */
+export const serverTelemetry = <ThrowOnError extends boolean = false>(options?: Options<ServerTelemetryData, ThrowOnError>): RequestResult<ServerTelemetryResponses, ServerTelemetryErrors, ThrowOnError> => (options?.client ?? client).get<ServerTelemetryResponses, ServerTelemetryErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/server/telemetry',
+    ...options
+});
+
+/**
+ * Create one typed per-event tracing override. The event identifier is immutable; the
+ * response is the complete telemetry view after a fresh readback.
+ */
+export const createServerEventLevel = <ThrowOnError extends boolean = false>(options: Options<CreateServerEventLevelData, ThrowOnError>): RequestResult<CreateServerEventLevelResponses, CreateServerEventLevelErrors, ThrowOnError> => (options.client ?? client).post<CreateServerEventLevelResponses, CreateServerEventLevelErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/server/telemetry/event-levels',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete one event override and verify it is gone.
+ */
+export const deleteServerEventLevel = <ThrowOnError extends boolean = false>(options: Options<DeleteServerEventLevelData, ThrowOnError>): RequestResult<DeleteServerEventLevelResponses, DeleteServerEventLevelErrors, ThrowOnError> => (options.client ?? client).delete<DeleteServerEventLevelResponses, DeleteServerEventLevelErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/server/telemetry/event-levels/{id}',
+    ...options
+});
+
+/**
+ * Update only the level of an existing event override.
+ */
+export const updateServerEventLevel = <ThrowOnError extends boolean = false>(options: Options<UpdateServerEventLevelData, ThrowOnError>): RequestResult<UpdateServerEventLevelResponses, UpdateServerEventLevelErrors, ThrowOnError> => (options.client ?? client).patch<UpdateServerEventLevelResponses, UpdateServerEventLevelErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/server/telemetry/event-levels/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update an existing tracer's enable flag or level. Registration, paths, endpoints and
+ * event lists stay in Stalwart's own interface.
+ */
+export const updateServerTracer = <ThrowOnError extends boolean = false>(options: Options<UpdateServerTracerData, ThrowOnError>): RequestResult<UpdateServerTracerResponses, UpdateServerTracerErrors, ThrowOnError> => (options.client ?? client).patch<UpdateServerTracerResponses, UpdateServerTracerErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/server/telemetry/tracers/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Read stored certificate and ACME provider metadata. This is registry state, not a live
+ * TLS handshake; certificate bytes, private keys, ACME URLs and credentials are not requested.
+ */
+export const serverTls = <ThrowOnError extends boolean = false>(options?: Options<ServerTlsData, ThrowOnError>): RequestResult<ServerTlsResponses, ServerTlsErrors, ThrowOnError> => (options?.client ?? client).get<ServerTlsResponses, ServerTlsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/server/tls',
+    ...options
 });
 
 export const spamClassifier = <ThrowOnError extends boolean = false>(options?: Options<SpamClassifierData, ThrowOnError>): RequestResult<SpamClassifierResponses, SpamClassifierErrors, ThrowOnError> => (options?.client ?? client).get<SpamClassifierResponses, SpamClassifierErrors, ThrowOnError>({
@@ -722,6 +966,54 @@ export const deleteSpamTag = <ThrowOnError extends boolean = false>(options: Opt
 export const patchSpamTag = <ThrowOnError extends boolean = false>(options: Options<PatchSpamTagData, ThrowOnError>): RequestResult<PatchSpamTagResponses, PatchSpamTagErrors, ThrowOnError> => (options.client ?? client).patch<PatchSpamTagResponses, PatchSpamTagErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/spam/tags/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const tasksList = <ThrowOnError extends boolean = false>(options?: Options<TasksListData, ThrowOnError>): RequestResult<TasksListResponses, TasksListErrors, ThrowOnError> => (options?.client ?? client).get<TasksListResponses, TasksListErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tasks',
+    ...options
+});
+
+export const tasksIndex = <ThrowOnError extends boolean = false>(options?: Options<TasksIndexData, ThrowOnError>): RequestResult<TasksIndexResponses, TasksIndexErrors, ThrowOnError> => (options?.client ?? client).get<TasksIndexResponses, TasksIndexErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tasks/index',
+    ...options
+});
+
+export const tasksReports = <ThrowOnError extends boolean = false>(options?: Options<TasksReportsData, ThrowOnError>): RequestResult<TasksReportsResponses, TasksReportsErrors, ThrowOnError> => (options?.client ?? client).get<TasksReportsResponses, TasksReportsErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tasks/reports',
+    ...options
+});
+
+export const tasksReportDelete = <ThrowOnError extends boolean = false>(options: Options<TasksReportDeleteData, ThrowOnError>): RequestResult<TasksReportDeleteResponses, TasksReportDeleteErrors, ThrowOnError> => (options.client ?? client).post<TasksReportDeleteResponses, TasksReportDeleteErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tasks/reports/incoming/{kind}/{id}/delete',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const tasksReportReschedule = <ThrowOnError extends boolean = false>(options: Options<TasksReportRescheduleData, ThrowOnError>): RequestResult<TasksReportRescheduleResponses, TasksReportRescheduleErrors, ThrowOnError> => (options.client ?? client).post<TasksReportRescheduleResponses, TasksReportRescheduleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tasks/reports/outgoing/{kind}/{id}/reschedule',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+export const tasksReschedule = <ThrowOnError extends boolean = false>(options: Options<TasksRescheduleData, ThrowOnError>): RequestResult<TasksRescheduleResponses, TasksRescheduleErrors, ThrowOnError> => (options.client ?? client).post<TasksRescheduleResponses, TasksRescheduleErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/tasks/{id}/reschedule',
     ...options,
     headers: {
         'Content-Type': 'application/json',

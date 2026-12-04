@@ -600,6 +600,111 @@ paths:
           description: No Content
       security:
       - apiToken: []
+  /api/v1/admin/domains:
+    get:
+      tags:
+      - domains
+      operationId: native_domain_inventory
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainInventory'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - domains
+      operationId: native_domain_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDomain'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeDomain'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/admin/domains/{id}:
+    patch:
+      tags:
+      - domains
+      operationId: native_domain_update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDomain'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NativeDomain'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/admin/domains/{id}/dns-zone:
+    get:
+      tags:
+      - domains
+      operationId: native_domain_dns_zone
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DomainDnsZone'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
   /api/v1/audit:
     get:
       tags:
@@ -1352,6 +1457,756 @@ paths:
           description: Bad Request
       security:
       - apiToken: []
+  /api/v1/native/groups:
+    get:
+      tags:
+      - native-directory
+      operationId: native_groups_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_GroupSummary'
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - native-directory
+      operationId: native_groups_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateGroup'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupDetail'
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/native/groups/facets:
+    get:
+      tags:
+      - native-directory
+      operationId: native_groups_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/native/groups/{id}:
+    get:
+      tags:
+      - native-directory
+      operationId: native_groups_details
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupDetail'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    delete:
+      tags:
+      - native-directory
+      operationId: native_groups_delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: confirm
+        in: query
+        description: Full account address, as a confirmation.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - native-directory
+      operationId: native_groups_update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGroup'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GroupDetail'
+        '400':
+          description: Bad Request
+      security:
+      - apiToken: []
+  /api/v1/native/groups/{id}/members:
+    patch:
+      tags:
+      - native-directory
+      operationId: native_groups_update_member
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateGroupMember'
+        required: true
+      responses:
+        '204':
+          description: Membership was read back
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Not Found
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/native/oauth-clients:
+    get:
+      tags:
+      - native-directory
+      operationId: native_oauth_clients_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_OAuthClientSummary'
+      security:
+      - apiToken: []
+  /api/v1/native/oauth-clients/facets:
+    get:
+      tags:
+      - native-directory
+      operationId: native_oauth_clients_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/native/oauth-clients/{id}:
+    get:
+      tags:
+      - native-directory
+      operationId: native_oauth_clients_details
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OAuthClientDetail'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+  /api/v1/native/resources:
+    get:
+      tags:
+      - native-directory
+      operationId: native_resources_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_ResourceSummary'
+      security:
+      - apiToken: []
+    post:
+      tags:
+      - native-directory
+      operationId: native_resources_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateResource'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceDetail'
+        '409':
+          description: Conflict
+      security:
+      - apiToken: []
+  /api/v1/native/resources/facets:
+    get:
+      tags:
+      - native-directory
+      operationId: native_resources_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/native/resources/{id}:
+    get:
+      tags:
+      - native-directory
+      operationId: native_resources_details
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceDetail'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    delete:
+      tags:
+      - native-directory
+      operationId: native_resources_delete
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: confirm
+        in: query
+        description: Full account address, as a confirmation.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: No Content
+        '400':
+          description: Bad Request
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - native-directory
+      operationId: native_resources_update
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateResource'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResourceDetail'
+        '400':
+          description: Bad Request
+      security:
+      - apiToken: []
+  /api/v1/native/roles:
+    get:
+      tags:
+      - native-directory
+      operationId: native_roles_list
+      parameters:
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column the table shows.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_by
+        in: query
+        description: Column to order by; defaults to the section's natural column.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: sort_direction
+        in: query
+        description: Order of the sorted column; defaults to ascending.
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/SortDirection'
+          - type: 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_RoleSummary'
+      security:
+      - apiToken: []
+  /api/v1/native/roles/facets:
+    get:
+      tags:
+      - native-directory
+      operationId: native_roles_facets
+      parameters:
+      - name: column
+        in: query
+        description: Column whose distinct values are counted; one of the section's allowlist.
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Case-folded needle searched across every column, as in the list route.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: filters
+        in: query
+        description: JSON object mapping a column to the string values kept for it.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: search
+        in: query
+        description: Case-folded needle applied to the option values themselves.
+        required: false
+        schema:
+          type:
+          - string
+          - 'null'
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: per_page
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableFacetPage'
+      security:
+      - apiToken: []
+  /api/v1/native/roles/{id}:
+    get:
+      tags:
+      - native-directory
+      operationId: native_roles_details
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoleDetail'
+        '404':
+          description: Not Found
+      security:
+      - apiToken: []
   /api/v1/queue:
     get:
       tags:
@@ -1626,6 +2481,25 @@ paths:
           description: Bad Gateway
       security:
       - apiToken: []
+  /api/v1/server/cluster:
+    get:
+      tags:
+      - server
+      summary: Read recorded native cluster-node leases. The registry does not probe live peer reachability.
+      operationId: server_cluster
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterView'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
   /api/v1/server/diagnostics:
     post:
       tags:
@@ -1752,6 +2626,224 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/telemetry:
+    get:
+      tags:
+      - server
+      summary: Read native telemetry sources and the panel's observed Prometheus state.
+      operationId: server_telemetry
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetryView'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/telemetry/event-levels:
+    post:
+      tags:
+      - server
+      summary: |-
+        Create one typed per-event tracing override. The event identifier is immutable; the
+        response is the complete telemetry view after a fresh readback.
+      operationId: create_server_event_level
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventTracingCreate'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetrySaveResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Native rejection, duplicate event, or unconfirmed save/readback. A write may already be stored; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '500':
+          description: Internal or audit failure. A native write may already be stored; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/telemetry/event-levels/{id}:
+    delete:
+      tags:
+      - server
+      summary: Delete one event override and verify it is gone.
+      operationId: delete_server_event_level
+      parameters:
+      - name: id
+        in: path
+        description: Native event-level ID
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetrySaveResult'
+        '403':
+          description: Forbidden
+        '404':
+          description: Unknown event override
+        '409':
+          description: Unconfirmed deletion. The override may already be gone; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '500':
+          description: Internal or audit failure. A native write may already be stored; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+    patch:
+      tags:
+      - server
+      summary: Update only the level of an existing event override.
+      operationId: update_server_event_level
+      parameters:
+      - name: id
+        in: path
+        description: Native event-level ID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventTracingPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetrySaveResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Unknown event override
+        '409':
+          description: Unconfirmed save or readback. A write may already be stored; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '500':
+          description: Internal or audit failure. A native write may already be stored; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/telemetry/tracers/{id}:
+    patch:
+      tags:
+      - server
+      summary: |-
+        Update an existing tracer's enable flag or level. Registration, paths, endpoints and
+        event lists stay in Stalwart's own interface.
+      operationId: update_server_tracer
+      parameters:
+      - name: id
+        in: path
+        description: Native tracer ID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TracerPatch'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TelemetrySaveResult'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '404':
+          description: Unknown tracer
+        '409':
+          description: Unconfirmed save or readback. A write may already be stored; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '500':
+          description: Internal or audit failure. A native write may already be stored; re-read before retrying.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/server/tls:
+    get:
+      tags:
+      - server
+      summary: |-
+        Read stored certificate and ACME provider metadata. This is registry state, not a live
+        TLS handshake; certificate bytes, private keys, ACME URLs and credentials are not requested.
+      operationId: server_tls
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TlsView'
+        '403':
+          description: Forbidden
         '502':
           description: Bad Gateway
       security:
@@ -2320,6 +3412,190 @@ paths:
           description: Bad Gateway
       security:
       - apiToken: []
+  /api/v1/tasks:
+    get:
+      tags:
+      - tasks
+      operationId: tasks_list
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskList'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/tasks/index:
+    get:
+      tags:
+      - tasks
+      operationId: tasks_index
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IndexQueueList'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/tasks/reports:
+    get:
+      tags:
+      - tasks
+      operationId: tasks_reports
+      parameters:
+      - name: source
+        in: query
+        description: 'Report source: `all` (default), `dmarc`, `tls` or `arf`.'
+        required: false
+        schema:
+          oneOf:
+          - $ref: '#/components/schemas/MailReportSource'
+          - type: 'null'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MailReportList'
+        '403':
+          description: Forbidden
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/tasks/reports/incoming/{kind}/{id}/delete:
+    post:
+      tags:
+      - tasks
+      operationId: tasks_report_delete
+      parameters:
+      - name: kind
+        in: path
+        description: Incoming DMARC or TLS report kind
+        required: true
+        schema:
+          $ref: '#/components/schemas/MailReportKind'
+      - name: id
+        in: path
+        description: Native incoming report ID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportDeleteRequest'
+        required: true
+      responses:
+        '204':
+          description: The exact incoming report was destroyed and its absence read back
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/tasks/reports/outgoing/{kind}/{id}/reschedule:
+    post:
+      tags:
+      - tasks
+      operationId: tasks_report_reschedule
+      parameters:
+      - name: kind
+        in: path
+        description: Outgoing DMARC or TLS report kind
+        required: true
+        schema:
+          $ref: '#/components/schemas/MailReportKind'
+      - name: id
+        in: path
+        description: Native outgoing report ID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportRescheduleRequest'
+        required: true
+      responses:
+        '204':
+          description: The new report delivery time was read back
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
+  /api/v1/tasks/{id}/reschedule:
+    post:
+      tags:
+      - tasks
+      operationId: tasks_reschedule
+      parameters:
+      - name: id
+        in: path
+        description: Native task ID
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskRescheduleRequest'
+        required: true
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskView'
+        '400':
+          description: Bad Request
+        '403':
+          description: Forbidden
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorBody'
+        '502':
+          description: Bad Gateway
+      security:
+      - apiToken: []
   /api/v1/tokens:
     get:
       tags:
@@ -2500,6 +3776,39 @@ components:
           type: integer
           format: int64
           minimum: 0
+    AcmeChallengeType:
+      type: string
+      enum:
+      - TlsAlpn01
+      - DnsPersist01
+      - Dns01
+      - Http01
+    AcmeProviderView:
+      type: object
+      required:
+      - id
+      - description
+      - challengeType
+      - renewBefore
+      - reuseKey
+      properties:
+        challengeType:
+          $ref: '#/components/schemas/AcmeChallengeType'
+        description:
+          type: string
+        id:
+          type: string
+        renewBefore:
+          $ref: '#/components/schemas/AcmeRenewBefore'
+        reuseKey:
+          type: boolean
+    AcmeRenewBefore:
+      type: string
+      enum:
+      - R12
+      - R23
+      - R34
+      - R45
     Activation:
       type: string
       enum:
@@ -2727,6 +4036,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/BlockedIpView'
+    BookingMode:
+      type: string
+      enum:
+      - manual
+      - automatic
     Branding:
       type: object
       description: 'The admin-facing shape: the stored values plus the defaults a reset would restore.'
@@ -2901,6 +4215,29 @@ components:
       - manage-server
       - run-server-actions
       - run-diagnostics
+    CertificateView:
+      type: object
+      required:
+      - id
+      - issuer
+      - subjectAlternativeNames
+      - notValidBefore
+      - notValidAfter
+      properties:
+        id:
+          type: string
+        issuer:
+          type: string
+        notValidAfter:
+          type: string
+          format: date-time
+        notValidBefore:
+          type: string
+          format: date-time
+        subjectAlternativeNames:
+          type: array
+          items:
+            type: string
     ClassifierView:
       type: object
       description: Native classifier training settings (`x:SpamClassifier`).
@@ -3050,6 +4387,41 @@ components:
             enum:
             - trash
       description: 'No unrestricted mailbox-wide destruction: only trash can be permanently deleted.'
+    ClusterNodeStatus:
+      type: string
+      enum:
+      - active
+      - stale
+      - inactive
+    ClusterNodeView:
+      type: object
+      required:
+      - nodeId
+      - hostname
+      - lastRenewal
+      - status
+      properties:
+        hostname:
+          type: string
+        lastRenewal:
+          type: string
+          format: date-time
+        nodeId:
+          type: integer
+          format: int32
+          maximum: 65535
+          minimum: 0
+        status:
+          $ref: '#/components/schemas/ClusterNodeStatus'
+    ClusterView:
+      type: object
+      required:
+      - nodes
+      properties:
+        nodes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClusterNodeView'
     Coverage:
       type: object
       description: How much of the requested window the panel actually stored and whether it is usable.
@@ -3112,6 +4484,31 @@ components:
           format: int64
           description: Disk quota in bytes; absent or 0 means unlimited.
           minimum: 0
+    CreateDomain:
+      type: object
+      required:
+      - name
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        name:
+          type: string
+      additionalProperties: false
+    CreateGroup:
+      type: object
+      required:
+      - email
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        email:
+          type: string
+          description: Full address of the new group; its domain must exist in Stalwart.
+      additionalProperties: false
     CreateList:
       type: object
       required:
@@ -3137,6 +4534,35 @@ components:
           items:
             type: string
           description: Initial members; an address need not exist in the directory to receive mail.
+      additionalProperties: false
+    CreateResource:
+      type: object
+      required:
+      - email
+      - kind
+      properties:
+        booking:
+          $ref: '#/components/schemas/BookingMode'
+        capacity:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Seats or units; absent or 0 means unbounded.
+          minimum: 0
+        description:
+          type:
+          - string
+          - 'null'
+        email:
+          type: string
+          description: Full address of the new resource; its domain must exist in Stalwart.
+        kind:
+          $ref: '#/components/schemas/ResourceKind'
+        location:
+          type:
+          - string
+          - 'null'
       additionalProperties: false
     CreateToken:
       type: object
@@ -3338,6 +4764,64 @@ components:
             $ref: '#/components/schemas/AuthResult'
           spf_mail_from_result:
             $ref: '#/components/schemas/AuthResult'
+    DkimPolicy:
+      oneOf:
+      - type: object
+        required:
+        - mode
+        properties:
+          mode:
+            type: string
+            enum:
+            - manual
+      - type: object
+        required:
+        - rsa_key_size
+        - mode
+        properties:
+          mode:
+            type: string
+            enum:
+            - automatic
+          rsa_key_size:
+            $ref: '#/components/schemas/RsaKeySize'
+    DkimRsaSizeChange:
+      type: object
+      required:
+      - expected
+      - size
+      properties:
+        expected:
+          $ref: '#/components/schemas/RsaKeySize'
+        size:
+          $ref: '#/components/schemas/RsaKeySize'
+      additionalProperties: false
+    DkimSignatureView:
+      type: object
+      required:
+      - id
+      - domain_id
+      - algorithm
+      - selector
+      - stage
+      - created_at
+      properties:
+        algorithm:
+          type: string
+        created_at:
+          type: string
+        domain_id:
+          type: string
+        id:
+          type: string
+        next_transition_at:
+          type:
+          - string
+          - 'null'
+        selector:
+          type: string
+        stage:
+          type: string
     DmarcPolicy:
       type: string
       enum:
@@ -3492,6 +4976,30 @@ components:
           type: string
         name:
           type: string
+    DomainDnsZone:
+      type: object
+      required:
+      - name
+      - zone_file
+      properties:
+        name:
+          type: string
+        zone_file:
+          type: string
+    DomainInventory:
+      type: object
+      required:
+      - domains
+      - signatures
+      properties:
+        domains:
+          type: array
+          items:
+            $ref: '#/components/schemas/NativeDomain'
+        signatures:
+          type: array
+          items:
+            $ref: '#/components/schemas/DkimSignatureView'
     ErrorBody:
       type: object
       required:
@@ -3504,6 +5012,52 @@ components:
         message:
           type: string
           description: English description for logs and API clients.
+    EventLevel:
+      type: string
+      enum:
+      - disable
+      - error
+      - warn
+      - info
+      - debug
+      - trace
+    EventPolicy:
+      type: string
+      enum:
+      - include
+      - exclude
+    EventTracingCreate:
+      type: object
+      required:
+      - event
+      - level
+      properties:
+        event:
+          type: string
+        level:
+          $ref: '#/components/schemas/EventLevel'
+      additionalProperties: false
+    EventTracingPatch:
+      type: object
+      required:
+      - level
+      properties:
+        level:
+          $ref: '#/components/schemas/EventLevel'
+      additionalProperties: false
+    EventTracingView:
+      type: object
+      required:
+      - id
+      - event
+      - level
+      properties:
+        event:
+          type: string
+        id:
+          type: string
+        level:
+          $ref: '#/components/schemas/EventLevel'
     FileExtension:
       type: object
       description: One native file-extension rule (`x:SpamFileExtension`).
@@ -3635,6 +5189,50 @@ components:
         num_features:
           $ref: '#/components/schemas/ModelSize'
       additionalProperties: false
+    GroupDetail:
+      allOf:
+      - $ref: '#/components/schemas/GroupSummary'
+      - type: object
+        required:
+        - members
+        properties:
+          created_at:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          members:
+            type: array
+            items:
+              type: string
+    GroupSummary:
+      type: object
+      required:
+      - id
+      - email
+      - domain
+      - aliases
+      - member_count
+      properties:
+        aliases:
+          type: array
+          items:
+            type: string
+        description:
+          type:
+          - string
+          - 'null'
+        domain:
+          type: string
+        email:
+          type: string
+        id:
+          type: string
+        member_count:
+          type: integer
+          format: int32
+          description: User accounts whose `memberGroupIds` contains this group.
+          minimum: 0
     Health:
       type: object
       required:
@@ -3695,6 +5293,55 @@ components:
           - $ref: '#/components/schemas/Rate'
           - type: 'null'
       additionalProperties: false
+    IndexQueueList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/IndexQueueView'
+    IndexQueueState:
+      type: string
+      enum:
+      - running
+      - failed
+      - unknown
+    IndexQueueView:
+      type: object
+      required:
+      - id
+      - index
+      - partition
+      - queued_updates
+      - queued_deletions
+      - state
+      properties:
+        id:
+          type: string
+        index:
+          type: string
+          description: Native index name, e.g. `email`, `calendar`, `contacts` or `file`.
+        partition:
+          type: integer
+          format: int64
+          minimum: 0
+        queued_deletions:
+          type: integer
+          format: int64
+          minimum: 0
+        queued_updates:
+          type: integer
+          format: int64
+          minimum: 0
+        retry_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        state:
+          $ref: '#/components/schemas/IndexQueueState'
     JmapSettings:
       type: object
       properties:
@@ -3991,6 +5638,168 @@ components:
         pagination_limited:
           type: boolean
           description: Native zero anchors restart enumeration; a full page ending at zero cannot continue safely.
+    MailReportDirection:
+      type: string
+      enum:
+      - received
+      - outgoing
+    MailReportKind:
+      type: string
+      enum:
+      - dmarc
+      - tls
+      - arf
+    MailReportList:
+      type: object
+      required:
+      - items
+      - sources
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailReportView'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/MailReportSourceView'
+          description: 'Per-source state: genuine empty, readable, bounded coverage or unavailable.'
+        total:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Native report count, or `null` if any selected source could not be read.
+          minimum: 0
+    MailReportSource:
+      type: string
+      description: Selected report source family for the bounded inventory.
+      enum:
+      - all
+      - dmarc
+      - tls
+      - arf
+    MailReportSourceState:
+      type: string
+      enum:
+      - ready
+      - empty
+      - unavailable
+    MailReportSourceView:
+      type: object
+      required:
+      - kind
+      - direction
+      - returned
+      - bounded
+      - state
+      properties:
+        bounded:
+          type: boolean
+          description: True when the response contains fewer rows than the native query counted.
+        direction:
+          $ref: '#/components/schemas/MailReportDirection'
+        kind:
+          $ref: '#/components/schemas/MailReportKind'
+        returned:
+          type: integer
+          format: int64
+          description: Rows included in this bounded response for the source.
+          minimum: 0
+        state:
+          $ref: '#/components/schemas/MailReportSourceState'
+        total:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Native count when the source was readable; `null` when it was unavailable.
+          minimum: 0
+    MailReportView:
+      type: object
+      required:
+      - id
+      - kind
+      - direction
+      - domains
+      - summary_available
+      properties:
+        direction:
+          $ref: '#/components/schemas/MailReportDirection'
+        domain:
+          type:
+          - string
+          - 'null'
+          description: Policy domain for a DMARC report, or the local domain of an outgoing TLS report.
+        domains:
+          type: array
+          items:
+            type: string
+          description: TLS policy domains named in the report; empty for DMARC.
+        due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Native expiry time for incoming reports, or delivery time for outgoing ones.
+        failed_sessions:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/MailReportKind'
+        organization:
+          type:
+          - string
+          - 'null'
+          description: Reporting organisation, when the report body was readable.
+        period_end:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        period_start:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        policy_count:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: TLS policy count.
+          minimum: 0
+        record_count:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: DMARC record count.
+          minimum: 0
+        report_id:
+          type:
+          - string
+          - 'null'
+        stored_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Native receive time for incoming reports, or creation time for outgoing ones.
+        successful_sessions:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        summary_available:
+          type: boolean
+          description: False for metadata-only ARF or when no DMARC/TLS summary could be read.
     Me:
       type: object
       description: |-
@@ -4188,6 +5997,27 @@ components:
       - '26'
       - '27'
       - '28'
+    NativeDomain:
+      type: object
+      required:
+      - id
+      - name
+      - enabled
+      - dkim
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+        dkim:
+          $ref: '#/components/schemas/DkimPolicy'
+        enabled:
+          type: boolean
+          description: Stored registry flag, not an observation of mail handling or sign-in.
+        id:
+          type: string
+        name:
+          type: string
     NumericChange:
       type: object
       description: Replacing a nonliteral default requires an explicit, per-field acknowledgement.
@@ -4218,6 +6048,82 @@ components:
           format: int64
           minimum: 0
       additionalProperties: false
+    OAuthClientDetail:
+      allOf:
+      - $ref: '#/components/schemas/OAuthClientSummary'
+      - type: object
+        required:
+        - contacts
+        - redirect_uris
+        - post_logout_redirect_uris
+        properties:
+          contacts:
+            type: array
+            items:
+              type: string
+          created_at:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          expires_at:
+            type:
+            - string
+            - 'null'
+            format: date-time
+          post_logout_redirect_uris:
+            type: array
+            items:
+              type: string
+          redirect_uris:
+            type: array
+            items:
+              type: string
+    OAuthClientSummary:
+      type: object
+      required:
+      - id
+      - client_id
+      - scopes
+      - grant_types
+      - redirect_uri_count
+      properties:
+        client_id:
+          type: string
+        description:
+          type:
+          - string
+          - 'null'
+        grant_types:
+          type: array
+          items:
+            $ref: '#/components/schemas/OAuthGrantType'
+        id:
+          type: string
+        redirect_uri_count:
+          type: integer
+          format: int32
+          minimum: 0
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/OAuthScope'
+    OAuthGrantType:
+      type: string
+      enum:
+      - authorizationCode
+      - refreshToken
+      - deviceCode
+    OAuthScope:
+      type: string
+      enum:
+      - mail
+      - contacts
+      - calendars
+      - files
+      - full
+      - security
+      - settings
     Overview:
       type: object
       description: Current snapshot summary.
@@ -4362,6 +6268,47 @@ components:
           format: int64
           description: Total number of matching records.
           minimum: 0
+    Page_GroupSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - email
+            - domain
+            - aliases
+            - member_count
+            properties:
+              aliases:
+                type: array
+                items:
+                  type: string
+              description:
+                type:
+                - string
+                - 'null'
+              domain:
+                type: string
+              email:
+                type: string
+              id:
+                type: string
+              member_count:
+                type: integer
+                format: int32
+                description: User accounts whose `memberGroupIds` contains this group.
+                minimum: 0
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
     Page_ListSummary:
       type: object
       required:
@@ -4455,6 +6402,48 @@ components:
           format: int64
           description: Total number of matching records.
           minimum: 0
+    Page_OAuthClientSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - client_id
+            - scopes
+            - grant_types
+            - redirect_uri_count
+            properties:
+              client_id:
+                type: string
+              description:
+                type:
+                - string
+                - 'null'
+              grant_types:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OAuthGrantType'
+              id:
+                type: string
+              redirect_uri_count:
+                type: integer
+                format: int32
+                minimum: 0
+              scopes:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OAuthScope'
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
     Page_QueuedSummary:
       type: object
       required:
@@ -4503,6 +6492,106 @@ components:
           format: int64
           description: Total number of matching records.
           minimum: 0
+    Page_ResourceSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - email
+            - domain
+            - aliases
+            - kind
+            - booking
+            properties:
+              aliases:
+                type: array
+                items:
+                  type: string
+              booking:
+                $ref: '#/components/schemas/BookingMode'
+              capacity:
+                type:
+                - integer
+                - 'null'
+                format: int64
+                minimum: 0
+              description:
+                type:
+                - string
+                - 'null'
+              domain:
+                type: string
+              email:
+                type: string
+              id:
+                type: string
+              kind:
+                $ref: '#/components/schemas/ResourceKind'
+              location:
+                type:
+                - string
+                - 'null'
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    Page_RoleSummary:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - description
+            - permission_count
+            properties:
+              description:
+                type: string
+              id:
+                type: string
+              permission_count:
+                type: integer
+                format: int32
+                minimum: 0
+        total:
+          type: integer
+          format: int64
+          description: Total number of matching records.
+          minimum: 0
+    PrometheusView:
+      type: object
+      required:
+      - enabled
+      - authenticationConfigured
+      - serviceName
+      - metricsPolicy
+      - observed
+      properties:
+        authenticationConfigured:
+          type: boolean
+          description: A secret or username is configured. The values themselves are never returned.
+        enabled:
+          type: boolean
+        metricsPolicy:
+          $ref: '#/components/schemas/EventPolicy'
+        observed:
+          $ref: '#/components/schemas/SourceState'
+          description: The panel's last scrape, not the stored registry value.
+        serviceName:
+          type: string
     PyzorView:
       type: object
       description: Native Pyzor settings (`x:SpamPyzor`).
@@ -4669,6 +6758,83 @@ components:
           - number
           - 'null'
           format: double
+    ReportDeleteRequest:
+      type: object
+      required:
+      - expected_stored_at
+      properties:
+        expected_stored_at:
+          type: string
+          format: date-time
+          description: The native receive time observed for this incoming report.
+      additionalProperties: false
+    ReportRescheduleRequest:
+      type: object
+      required:
+      - expected_due_at
+      - due_at
+      properties:
+        due_at:
+          type: string
+          format: date-time
+        expected_due_at:
+          type: string
+          format: date-time
+          description: The scheduled delivery time observed for this outgoing report.
+      additionalProperties: false
+    ResourceDetail:
+      allOf:
+      - $ref: '#/components/schemas/ResourceSummary'
+      - type: object
+        properties:
+          created_at:
+            type:
+            - string
+            - 'null'
+            format: date-time
+    ResourceKind:
+      type: string
+      enum:
+      - room
+      - equipment
+    ResourceSummary:
+      type: object
+      required:
+      - id
+      - email
+      - domain
+      - aliases
+      - kind
+      - booking
+      properties:
+        aliases:
+          type: array
+          items:
+            type: string
+        booking:
+          $ref: '#/components/schemas/BookingMode'
+        capacity:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          minimum: 0
+        description:
+          type:
+          - string
+          - 'null'
+        domain:
+          type: string
+        email:
+          type: string
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/ResourceKind'
+        location:
+          type:
+          - string
+          - 'null'
     RetentionSettings:
       type: object
       properties:
@@ -4754,6 +6920,49 @@ components:
             $ref: '#/components/schemas/Capability'
         role:
           $ref: '#/components/schemas/Role'
+    RoleDetail:
+      allOf:
+      - $ref: '#/components/schemas/RoleSummary'
+      - type: object
+        required:
+        - enabled_permissions
+        - disabled_permissions
+        - role_ids
+        properties:
+          disabled_permissions:
+            type: array
+            items:
+              type: string
+          enabled_permissions:
+            type: array
+            items:
+              type: string
+          role_ids:
+            type: array
+            items:
+              type: string
+            description: Read-only inheritance.
+    RoleSummary:
+      type: object
+      required:
+      - id
+      - description
+      - permission_count
+      properties:
+        description:
+          type: string
+        id:
+          type: string
+        permission_count:
+          type: integer
+          format: int32
+          minimum: 0
+    RsaKeySize:
+      type: string
+      enum:
+      - rsa2048
+      - rsa3072
+      - rsa4096
     RulesView:
       type: object
       description: The rules of a mailbox and whether the panel manages its active script.
@@ -5859,6 +8068,114 @@ components:
           format: int64
           description: Number of distinct option values after searching them.
           minimum: 0
+    TaskList:
+      type: object
+      required:
+      - total
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskView'
+        total:
+          type: integer
+          format: int64
+          description: Native task count, independent of the bounded page.
+          minimum: 0
+    TaskRescheduleRequest:
+      type: object
+      required:
+      - expected
+      - due_at
+      properties:
+        due_at:
+          type: string
+          format: date-time
+        expected:
+          $ref: '#/components/schemas/TaskView'
+          description: The exact task row the operator saw; a changed task or timestamp is rejected.
+      additionalProperties: false
+    TaskState:
+      type: string
+      description: Overall state of one scheduled native task.
+      enum:
+      - pending
+      - retry
+      - failed
+      - stalled
+      - unknown
+    TaskView:
+      type: object
+      required:
+      - id
+      - kind
+      - state
+      properties:
+        attempt:
+          type:
+          - integer
+          - 'null'
+          format: int32
+          description: Failed attempt count, or the retry attempt number.
+          minimum: 0
+        created_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+        due_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: Next attempt, when the native task still has a scheduled time.
+        failed_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: First failure, or the latest failure after a retry.
+        id:
+          type: string
+        kind:
+          type: string
+          description: Native task type, e.g. `DmarcReportWindow` or `DkimManagement`.
+        state:
+          $ref: '#/components/schemas/TaskState'
+        window_end:
+          type:
+          - string
+          - 'null'
+          format: date-time
+          description: End of the reporting window for report-window tasks.
+    TelemetrySaveResult:
+      type: object
+      required:
+      - activation
+      - telemetry
+      properties:
+        activation:
+          $ref: '#/components/schemas/Activation'
+        telemetry:
+          $ref: '#/components/schemas/TelemetryView'
+    TelemetryView:
+      type: object
+      required:
+      - tracers
+      - prometheus
+      - eventLevels
+      properties:
+        eventLevels:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventTracingView'
+        prometheus:
+          $ref: '#/components/schemas/PrometheusView'
+        tracers:
+          type: array
+          items:
+            $ref: '#/components/schemas/TracerView'
     ThemeColours:
       type: object
       description: The two panel accents that carry a brand colour.
@@ -5870,6 +8187,20 @@ components:
           type: string
         primary:
           type: string
+    TlsView:
+      type: object
+      required:
+      - certificates
+      - acmeProviders
+      properties:
+        acmeProviders:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcmeProviderView'
+        certificates:
+          type: array
+          items:
+            $ref: '#/components/schemas/CertificateView'
     TokenCapability:
       type: object
       required:
@@ -5906,6 +8237,48 @@ components:
           type: string
         swagger_url:
           type: string
+    TracerKind:
+      type: string
+      enum:
+      - log
+      - stdout
+      - journal
+      - otel-http
+      - otel-grpc
+    TracerPatch:
+      type: object
+      properties:
+        enable:
+          type:
+          - boolean
+          - 'null'
+        level:
+          oneOf:
+          - $ref: '#/components/schemas/LogLevel'
+          - type: 'null'
+      additionalProperties: false
+    TracerView:
+      type: object
+      required:
+      - id
+      - kind
+      - enabled
+      - level
+      - eventsPolicy
+      - lossy
+      properties:
+        enabled:
+          type: boolean
+        eventsPolicy:
+          $ref: '#/components/schemas/EventPolicy'
+        id:
+          type: string
+        kind:
+          $ref: '#/components/schemas/TracerKind'
+        level:
+          $ref: '#/components/schemas/LogLevel'
+        lossy:
+          type: boolean
     UnblockRequest:
       type: object
       required:
@@ -5949,6 +8322,54 @@ components:
           format: int64
           description: Disk quota in bytes; 0 means unlimited.
           minimum: 0
+    UpdateDomain:
+      type: object
+      required:
+      - name
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+          description: Empty text clears the stored description.
+        dkim_rsa_size:
+          oneOf:
+          - $ref: '#/components/schemas/DkimRsaSizeChange'
+            description: Change the RSA size for future keys in an existing automatic policy.
+          - type: 'null'
+        enable:
+          type: boolean
+          description: Set the registry flag to true. False leaves the flag unchanged.
+        name:
+          type: string
+          description: Expected name of the selected native domain.
+      additionalProperties: false
+    UpdateGroup:
+      type: object
+      properties:
+        description:
+          type:
+          - string
+          - 'null'
+          description: Empty string removes the description.
+      additionalProperties: false
+    UpdateGroupMember:
+      type: object
+      required:
+      - group_email
+      - email
+      - member
+      properties:
+        email:
+          type: string
+          description: The user's primary mailbox address; aliases do not select a member.
+        group_email:
+          type: string
+          description: Full address of the group shown before the request.
+        member:
+          type: boolean
+          description: '`true` adds the user; `false` removes the user.'
+      additionalProperties: false
     UpdateList:
       type: object
       properties:
@@ -5978,6 +8399,35 @@ components:
           items:
             type: string
           description: Members to remove; an address that is not a member is ignored.
+      additionalProperties: false
+    UpdateResource:
+      type: object
+      properties:
+        booking:
+          oneOf:
+          - $ref: '#/components/schemas/BookingMode'
+          - type: 'null'
+        capacity:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: 0 removes the capacity limit.
+          minimum: 0
+        description:
+          type:
+          - string
+          - 'null'
+          description: Empty string removes the description.
+        kind:
+          oneOf:
+          - $ref: '#/components/schemas/ResourceKind'
+          - type: 'null'
+        location:
+          type:
+          - string
+          - 'null'
+          description: Empty string removes the location.
       additionalProperties: false
     UpdateUser:
       type: object

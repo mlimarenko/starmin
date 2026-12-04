@@ -3,7 +3,7 @@
 
 FROM node:24-trixie-slim AS web
 WORKDIR /src/web
-COPY web/package.json web/package-lock.json ./
+COPY web/.npmrc web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/ ./
 COPY backend/openapi.yaml /src/backend/openapi.yaml

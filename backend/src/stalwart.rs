@@ -147,12 +147,24 @@ impl Stalwart {
 
     /// Bounded management reads retain the same transport correlation validation.
     pub(crate) async fn manage_bounded(&self, method: &str, args: Value) -> AppResult<Value> {
+        self.manage_bounded_with_limit(method, args, 256 * 1024)
+            .await
+    }
+
+    /// A bounded read with an explicit ceiling, for projections whose native objects
+    /// legitimately exceed the default 256 KiB, such as a DMARC report.
+    pub(crate) async fn manage_bounded_with_limit(
+        &self,
+        method: &str,
+        args: Value,
+        limit: usize,
+    ) -> AppResult<Value> {
         let mut out = self
             .call_limited(
                 As::Service,
                 &[MANAGEMENT],
                 vec![json!([method, args, "0"])],
-                Some(256 * 1024),
+                Some(limit),
             )
             .await?;
         Ok(out.remove(0))
@@ -297,6 +309,19 @@ impl Stalwart {
             .as_str()
             .map(str::to_owned)
             .ok_or_else(|| AppError::upstream("upload response has no blobId"))
+    }
+}
+
+#[cfg(test)]
+impl Stalwart {
+    /// A client aimed at an in-process synthetic JMAP server; no real credentials or network.
+    pub(crate) fn for_test(base: Url) -> Self {
+        Self {
+            http: reqwest::Client::new(),
+            base,
+            username: "service".into(),
+            password: "test".into(),
+        }
     }
 }
 

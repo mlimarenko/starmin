@@ -40,6 +40,7 @@ const initial: SettingsSection = {
 beforeEach(() => {
   notifyManager.setScheduler(queueMicrotask)
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  Element.prototype.scrollIntoView = vi.fn()
   localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en')
   api.saveServerSettings.mockReset()
   api.runServerAction.mockReset().mockResolvedValue({ acknowledged: true })
@@ -303,15 +304,15 @@ describe('synthetic diagnostics and event logs', () => {
     }
   })
 
-  it('shows bounded native cursor pages and reports the native pagination limitation', async () => {
-    api.serverLogs
-      .mockResolvedValueOnce({
-        available: true,
-        pagination_limited: false,
-        next_cursor: 'b',
-        entries: [
-          {
-            id: 'b',
+  it('uses the single shared pager for native cursor pages and page size', async () => {
+    api.serverLogs.mockImplementation(async ({ limit, cursor }) => ({
+      available: true,
+      pagination_limited: Boolean(cursor),
+      next_cursor: cursor ? null : 'b',
+      entries: cursor
+        ? []
+        : Array.from({ length: limit }, (_, index) => ({
+            id: String(index),
             timestamp: '2026-01-01T00:00:00Z',
             level: 'warn',
             code: 'auth.failed',
@@ -319,25 +320,40 @@ describe('synthetic diagnostics and event logs', () => {
             details: [{ key: 'remoteIp', value: '192.0.2.1' }],
             details_omitted: false,
             raw: 'PRIVATE_SENTINEL',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({
-        available: true,
-        pagination_limited: true,
-        next_cursor: null,
-        entries: [],
-      })
+          })),
+    }))
     const view = await mount(true, initial, true)
     try {
-      expect(api.serverLogs.mock.calls[0][0]).toEqual({ limit: 50, cursor: undefined })
+      const pager = document.querySelector('[data-slot="pagination"]')!
+      const navButton = (label: string) =>
+        pager.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+      const size = pager.querySelector<HTMLButtonElement>('[role="combobox"]')!
+      expect(document.querySelectorAll('[data-slot="pagination"]')).toHaveLength(1)
+      expect(size.textContent).toBe('25')
+      expect(pager.textContent).not.toContain('total')
+      expect(api.serverLogs.mock.calls[0][0]).toEqual({ limit: 25, cursor: undefined })
       expect(document.body.textContent).toContain('auth.failed')
       expect(document.body.textContent).not.toContain('PRIVATE_SENTINEL')
-      await act(async () => button('Older entries').click())
-      expect(api.serverLogs.mock.calls[1][0]).toEqual({ limit: 50, cursor: 'b' })
+      await act(async () => navButton('Next').click())
+      expect(api.serverLogs.mock.calls[1][0]).toEqual({ limit: 25, cursor: 'b' })
       expect(document.body.textContent).toContain('Cannot load the next page')
-      expect(button('Older entries').disabled).toBe(true)
-      expect(button('Previous').disabled).toBe(false)
+      expect(navButton('Page 2').getAttribute('aria-current')).toBe('page')
+      expect(navButton('Next').disabled).toBe(true)
+      expect(navButton('Previous').disabled).toBe(false)
+      await act(async () => navButton('Page 1').click())
+      expect(api.serverLogs).toHaveBeenLastCalledWith({ limit: 25, cursor: undefined })
+      await act(async () => navButton('Page 2').click())
+      await act(async () =>
+        size.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })),
+      )
+      const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (item) => item.textContent === '50',
+      )!
+      await act(async () => option.click())
+      expect(api.serverLogs).toHaveBeenLastCalledWith({ limit: 50, cursor: undefined })
+      expect(navButton('Page 1').getAttribute('aria-current')).toBe('page')
+      expect(document.querySelectorAll('tbody time')).toHaveLength(50)
+      expect(document.querySelectorAll('[data-slot="pagination"]')).toHaveLength(1)
     } finally {
       await view.cleanup()
     }

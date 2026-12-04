@@ -19,11 +19,18 @@ import type {
   BrandingSettings,
   BulkRequest,
   BulkResponse,
+  ClusterNodeView,
+  ClusterView,
   CreateAccount,
   CreateList,
   DeliveryCondition,
   DeliveryRules,
   Domain,
+  DomainDnsZone,
+  DomainInventory,
+  CreateDomain,
+  NativeDomain,
+  UpdateDomain,
   Folder,
   ForwardWindow,
   ListDetail,
@@ -38,6 +45,25 @@ import type {
   PageAccountSummary,
   PageAuditEntry,
   PageListSummary,
+  PageGroupSummary,
+  PageResourceSummary,
+  GroupSummary,
+  GroupDetail,
+  ResourceSummary,
+  ResourceDetail,
+  CreateGroup,
+  UpdateGroup,
+  UpdateGroupMember,
+  CreateResource,
+  UpdateResource,
+  ResourceKind,
+  BookingMode,
+  PageRoleSummary,
+  RoleSummary,
+  RoleDetail,
+  PageOAuthClientSummary,
+  OAuthClientSummary,
+  OAuthClientDetail,
   PageMessageSummary,
   PageQueuedSummary,
   QueuedDetail,
@@ -94,6 +120,32 @@ import type {
   BlockedIps,
   UnblockRequest,
   UnblockResult,
+  TaskList,
+  TaskView,
+  TaskState,
+  IndexQueueList,
+  IndexQueueView,
+  IndexQueueState,
+  MailReportList,
+  MailReportView,
+  MailReportKind,
+  MailReportDirection,
+  MailReportSource,
+  MailReportSourceState,
+  MailReportSourceView,
+  TelemetryView,
+  TracerView,
+  TracerPatch,
+  PrometheusView,
+  TelemetrySaveResult,
+  TlsView,
+  CertificateView,
+  AcmeProviderView,
+  EventLevel,
+  EventTracingCreate,
+  EventTracingPatch,
+  EventTracingView,
+  LogLevel,
 } from './generated/types.gen'
 import {
   cleanupPreview as sdkCleanupPreview,
@@ -114,6 +166,25 @@ import {
   config as sdkConfig,
   accountsDelete as sdkDeleteAccount,
   listsDelete as sdkDeleteList,
+  nativeGroupsCreate as sdkCreateNativeGroup,
+  nativeGroupsDelete as sdkDeleteNativeGroup,
+  nativeGroupsDetails as sdkNativeGroup,
+  nativeGroupsFacets as sdkNativeGroupFacets,
+  nativeGroupsList as sdkNativeGroups,
+  nativeGroupsUpdate as sdkUpdateNativeGroup,
+  nativeGroupsUpdateMember as sdkUpdateNativeGroupMember,
+  nativeResourcesCreate as sdkCreateNativeResource,
+  nativeResourcesDelete as sdkDeleteNativeResource,
+  nativeResourcesDetails as sdkNativeResource,
+  nativeResourcesFacets as sdkNativeResourceFacets,
+  nativeResourcesList as sdkNativeResources,
+  nativeResourcesUpdate as sdkUpdateNativeResource,
+  nativeRolesList as sdkNativeRoles,
+  nativeRolesFacets as sdkNativeRoleFacets,
+  nativeRolesDetails as sdkNativeRole,
+  nativeOauthClientsList as sdkNativeOAuthClients,
+  nativeOauthClientsFacets as sdkNativeOAuthClientFacets,
+  nativeOauthClientsDetails as sdkNativeOAuthClient,
   queueDelete as sdkDeleteQueued,
   deleteRules as sdkDeleteRules,
   accountsDetails as sdkAccount,
@@ -122,6 +193,10 @@ import {
   listsSetAdmission as sdkSetListAdmission,
   queueDetails as sdkQueuedItem,
   domains as sdkDomains,
+  nativeDomainInventory as sdkNativeDomainInventory,
+  nativeDomainDnsZone as sdkNativeDomainDnsZone,
+  nativeDomainCreate as sdkNativeDomainCreate,
+  nativeDomainUpdate as sdkNativeDomainUpdate,
   getRules as sdkGetRules,
   accountsList as sdkAccounts,
   auditList as sdkAudit,
@@ -176,10 +251,24 @@ import {
   runServerAction as sdkRunServerAction,
   runServerDiagnostic as sdkRunServerDiagnostic,
   serverLogs as sdkServerLogs,
+  serverTls as sdkServerTls,
+  serverCluster as sdkServerCluster,
+  serverTelemetry as sdkServerTelemetry,
+  updateServerTracer as sdkUpdateServerTracer,
+  createServerEventLevel as sdkCreateServerEventLevel,
+  updateServerEventLevel as sdkUpdateServerEventLevel,
+  deleteServerEventLevel as sdkDeleteServerEventLevel,
   blockedIps as sdkBlockedIps,
   unblockIp as sdkUnblockIp,
+  tasksList as sdkTasks,
+  tasksIndex as sdkTasksIndex,
+  tasksReports as sdkTasksReports,
+  tasksReportDelete as sdkTasksReportDelete,
+  tasksReportReschedule as sdkTasksReportReschedule,
+  tasksReschedule as sdkTasksReschedule,
 } from './generated/sdk.gen'
-import { unwrap } from './client'
+import { adminPath } from '@/lib/admin-path'
+import { ApiError, unwrap, type SdkResult } from './client'
 import { runBulkPackets, type BulkRunSummary } from '@/lib/bulk-runner'
 
 export type {
@@ -217,6 +306,25 @@ export type {
   PageAccountSummary,
   PageAuditEntry,
   PageListSummary,
+  PageGroupSummary,
+  PageResourceSummary,
+  GroupSummary,
+  GroupDetail,
+  ResourceSummary,
+  ResourceDetail,
+  CreateGroup,
+  UpdateGroup,
+  UpdateGroupMember,
+  CreateResource,
+  UpdateResource,
+  ResourceKind,
+  BookingMode,
+  PageRoleSummary,
+  RoleSummary,
+  RoleDetail,
+  PageOAuthClientSummary,
+  OAuthClientSummary,
+  OAuthClientDetail,
   PageMessageSummary,
   PageQueuedSummary,
   QueuedDetail,
@@ -253,6 +361,34 @@ export type {
   SettingsView,
   DiagnosticsResult,
   BlockedIpView,
+  TaskList,
+  TaskView,
+  TaskState,
+  IndexQueueList,
+  IndexQueueView,
+  IndexQueueState,
+  MailReportList,
+  MailReportView,
+  MailReportKind,
+  MailReportDirection,
+  MailReportSource,
+  MailReportSourceState,
+  MailReportSourceView,
+  TelemetryView,
+  TracerView,
+  TracerPatch,
+  PrometheusView,
+  TelemetrySaveResult,
+  TlsView,
+  ClusterNodeView,
+  ClusterView,
+  CertificateView,
+  AcmeProviderView,
+  EventLevel,
+  EventTracingCreate,
+  EventTracingPatch,
+  EventTracingView,
+  LogLevel,
 }
 
 export type {
@@ -287,6 +423,7 @@ export interface TableFacetQuery extends PageQuery {
 export type AccountQuery = TableQuery
 export type AuditQuery = TableQuery
 export type ListQuery = TableQuery
+export type NativeDirectoryQuery = TableQuery
 
 export interface MessageQuery extends PageQuery {
   folder?: string
@@ -322,7 +459,7 @@ export async function updateUser(id: number, body: UpdateUser): Promise<User> {
   return unwrap(await sdkUpdateUser({ path: { id }, body }))
 }
 
-/* Domains */
+/* API tokens */
 
 export async function apiTokens(): Promise<TokenList> {
   return unwrap(await sdkTokenList())
@@ -340,12 +477,100 @@ export async function domains(): Promise<Domain[]> {
   return unwrap(await sdkDomains())
 }
 
+export async function nativeDomainInventory(): Promise<DomainInventory> {
+  return unwrap(await sdkNativeDomainInventory())
+}
+
+export async function nativeDomainDnsZone(
+  id: string,
+  signal?: AbortSignal,
+): Promise<DomainDnsZone> {
+  const result = await unwrap(await sdkNativeDomainDnsZone({ path: { id }, signal }))
+  if (typeof result?.name !== 'string' || typeof result.zone_file !== 'string') {
+    throw new ApiError(502, 'internal', 'The DNS zone response could not be read')
+  }
+  return result
+}
+
+export async function createNativeDomain(body: CreateDomain): Promise<NativeDomain> {
+  return readNativeDomainWrite(await sdkNativeDomainCreate({ body }))
+}
+
+export async function updateNativeDomain(id: string, body: UpdateDomain): Promise<NativeDomain> {
+  return readNativeDomainWrite(await sdkNativeDomainUpdate({ path: { id }, body }), id)
+}
+
+async function readNativeDomainWrite(
+  result: SdkResult<NativeDomain>,
+  expectedId?: string,
+): Promise<NativeDomain> {
+  const row = await unwrap(result)
+  const dkim = row?.dkim
+  if (
+    result.error !== undefined ||
+    typeof row?.id !== 'string' ||
+    !row.id ||
+    (expectedId !== undefined && row.id !== expectedId) ||
+    typeof row.name !== 'string' ||
+    !row.name ||
+    typeof row.enabled !== 'boolean' ||
+    (row.description != null && typeof row.description !== 'string') ||
+    !(
+      dkim?.mode === 'manual' ||
+      (dkim?.mode === 'automatic' && ['rsa2048', 'rsa3072', 'rsa4096'].includes(dkim.rsa_key_size))
+    )
+  ) {
+    throw new ApiError(
+      result.response?.status ?? 0,
+      'domains.save_unknown',
+      'The domain write response could not be confirmed',
+    )
+  }
+  return row
+}
+
 export async function serverSettings(): Promise<SettingsView> {
   return unwrap(await sdkServerSettings())
 }
 
 export async function saveServerSettings(body: SettingsPatch): Promise<SaveResult> {
   return unwrap(await sdkSaveServerSettings({ body }))
+}
+
+export async function serverTelemetry(): Promise<TelemetryView> {
+  return unwrap(await sdkServerTelemetry())
+}
+
+export async function serverTls(): Promise<TlsView> {
+  return unwrap(await sdkServerTls())
+}
+
+export async function serverCluster(): Promise<ClusterView> {
+  return unwrap(await sdkServerCluster())
+}
+
+export async function updateServerTracer(
+  id: string,
+  body: TracerPatch,
+): Promise<TelemetrySaveResult> {
+  return unwrap(await sdkUpdateServerTracer({ path: { id }, body }))
+}
+
+export async function createServerEventLevel(
+  body: EventTracingCreate,
+): Promise<TelemetrySaveResult> {
+  return unwrap(await sdkCreateServerEventLevel({ body }))
+}
+
+export async function updateServerEventLevel(
+  id: string,
+  body: EventTracingPatch,
+): Promise<TelemetrySaveResult> {
+  return unwrap(await sdkUpdateServerEventLevel({ path: { id }, body }))
+}
+
+export async function deleteServerEventLevel(id: string): Promise<TelemetrySaveResult> {
+  return unwrap(await sdkDeleteServerEventLevel({ path: { id } }))
 }
 
 export async function runServerAction(action: ServerAction): Promise<ServerActionResult> {
@@ -374,6 +599,51 @@ export async function blockedIps(): Promise<BlockedIps> {
 
 export async function unblockIp(id: string, body: UnblockRequest): Promise<UnblockResult> {
   return unwrap(await sdkUnblockIp({ path: { id }, body }))
+}
+
+/* Background tasks and native mail reports */
+
+export async function tasks(): Promise<TaskList> {
+  return unwrap(await sdkTasks())
+}
+
+export async function tasksIndex(): Promise<IndexQueueList> {
+  return unwrap(await sdkTasksIndex())
+}
+
+export async function tasksReports(source?: MailReportSource): Promise<MailReportList> {
+  return unwrap(await sdkTasksReports({ query: { source } }))
+}
+
+export async function rescheduleTask(
+  id: string,
+  expected: TaskView,
+  due_at: string,
+): Promise<TaskView> {
+  return unwrap(await sdkTasksReschedule({ path: { id }, body: { expected, due_at } }))
+}
+
+export async function rescheduleReport(
+  report: Pick<MailReportView, 'id' | 'kind'> & { due_at: string },
+  due_at: string,
+): Promise<void> {
+  return unwrap(
+    await sdkTasksReportReschedule({
+      path: { kind: report.kind, id: report.id },
+      body: { expected_due_at: report.due_at, due_at },
+    }),
+  )
+}
+
+export async function deleteIncomingReport(
+  report: Pick<MailReportView, 'id' | 'kind'> & { stored_at: string },
+): Promise<void> {
+  await unwrap(
+    await sdkTasksReportDelete({
+      path: { kind: report.kind, id: report.id },
+      body: { expected_stored_at: report.stored_at },
+    }),
+  )
 }
 
 /* Mailboxes (accounts) */
@@ -481,6 +751,87 @@ export async function deleteList(id: string, confirm: string): Promise<void> {
   await unwrap(await sdkDeleteList({ path: { id }, query: { confirm } }))
 }
 
+/* Native directory */
+
+export async function nativeGroups(params: TableQuery): Promise<PageGroupSummary> {
+  return unwrap(await sdkNativeGroups({ query: params }))
+}
+
+export async function nativeGroupFacets(params: TableFacetQuery): Promise<TableFacetPage> {
+  return unwrap(await sdkNativeGroupFacets({ query: params }))
+}
+
+export async function nativeGroup(id: string): Promise<GroupDetail> {
+  return unwrap(await sdkNativeGroup({ path: { id } }))
+}
+
+export async function createNativeGroup(body: CreateGroup): Promise<GroupDetail> {
+  return unwrap(await sdkCreateNativeGroup({ body }))
+}
+
+export async function updateNativeGroup(id: string, body: UpdateGroup): Promise<GroupDetail> {
+  return unwrap(await sdkUpdateNativeGroup({ path: { id }, body }))
+}
+
+export async function updateNativeGroupMember(id: string, body: UpdateGroupMember): Promise<void> {
+  return unwrap(await sdkUpdateNativeGroupMember({ path: { id }, body }))
+}
+
+export async function deleteNativeGroup(id: string, confirm: string): Promise<void> {
+  await unwrap(await sdkDeleteNativeGroup({ path: { id }, query: { confirm } }))
+}
+
+export async function nativeResources(params: TableQuery): Promise<PageResourceSummary> {
+  return unwrap(await sdkNativeResources({ query: params }))
+}
+
+export async function nativeResourceFacets(params: TableFacetQuery): Promise<TableFacetPage> {
+  return unwrap(await sdkNativeResourceFacets({ query: params }))
+}
+
+export async function nativeResource(id: string): Promise<ResourceDetail> {
+  return unwrap(await sdkNativeResource({ path: { id } }))
+}
+
+export async function createNativeResource(body: CreateResource): Promise<ResourceDetail> {
+  return unwrap(await sdkCreateNativeResource({ body }))
+}
+
+export async function updateNativeResource(
+  id: string,
+  body: UpdateResource,
+): Promise<ResourceDetail> {
+  return unwrap(await sdkUpdateNativeResource({ path: { id }, body }))
+}
+
+export async function deleteNativeResource(id: string, confirm: string): Promise<void> {
+  await unwrap(await sdkDeleteNativeResource({ path: { id }, query: { confirm } }))
+}
+
+export async function nativeRoles(params: TableQuery): Promise<PageRoleSummary> {
+  return unwrap(await sdkNativeRoles({ query: params }))
+}
+
+export async function nativeRoleFacets(params: TableFacetQuery): Promise<TableFacetPage> {
+  return unwrap(await sdkNativeRoleFacets({ query: params }))
+}
+
+export async function nativeRole(id: string): Promise<RoleDetail> {
+  return unwrap(await sdkNativeRole({ path: { id } }))
+}
+
+export async function nativeOAuthClients(params: TableQuery): Promise<PageOAuthClientSummary> {
+  return unwrap(await sdkNativeOAuthClients({ query: params }))
+}
+
+export async function nativeOAuthClientFacets(params: TableFacetQuery): Promise<TableFacetPage> {
+  return unwrap(await sdkNativeOAuthClientFacets({ query: params }))
+}
+
+export async function nativeOAuthClient(id: string): Promise<OAuthClientDetail> {
+  return unwrap(await sdkNativeOAuthClient({ path: { id } }))
+}
+
 /* Forwarding and auto-reply */
 
 export async function rules(accountId: string): Promise<RulesView> {
@@ -524,7 +875,9 @@ export async function message(accountId: string, messageId: string): Promise<Mes
 
 /** Download URLs opened directly by the browser (they carry the session cookie). */
 export function rawMessageUrl(accountId: string, messageId: string): string {
-  return `/api/v1/accounts/${encodeURIComponent(accountId)}/messages/${encodeURIComponent(messageId)}/raw`
+  return adminPath(
+    `/api/v1/accounts/${encodeURIComponent(accountId)}/messages/${encodeURIComponent(messageId)}/raw`,
+  )
 }
 
 export function attachmentUrl(
@@ -534,7 +887,9 @@ export function attachmentUrl(
   type: string,
 ): string {
   const query = new URLSearchParams({ name, type })
-  return `/api/v1/accounts/${encodeURIComponent(accountId)}/attachments/${encodeURIComponent(blobId)}?${query}`
+  return adminPath(
+    `/api/v1/accounts/${encodeURIComponent(accountId)}/attachments/${encodeURIComponent(blobId)}?${query}`,
+  )
 }
 
 /* Queue */

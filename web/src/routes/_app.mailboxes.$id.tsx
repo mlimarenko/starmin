@@ -25,7 +25,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@piping-space/ui'
 import { useI18n } from '@/i18n/provider'
 
 export const Route = createFileRoute('/_app/mailboxes/$id')({
@@ -119,24 +119,24 @@ function MailboxPage() {
         ) : null}
       </div>
 
-      <Tabs defaultValue="overview" className="min-h-0 flex-1">
-        <TabsList className="shrink-0">
+      <Tabs defaultValue="overview" className="flex min-h-0 flex-1 flex-col">
+        <TabsList aria-label={t('mailboxes.title')}>
           <TabsTrigger value="overview">{t('mailbox.overview')}</TabsTrigger>
           {me.can_view_rules ? (
             <TabsTrigger value="rules">{t('mailbox.forwarding')}</TabsTrigger>
           ) : null}
           {me.can_read_mail ? <TabsTrigger value="mail">{t('mailbox.mail')}</TabsTrigger> : null}
         </TabsList>
-        <TabsContent value="overview" className="min-h-0 overflow-auto pt-3">
+        <TabsContent value="overview" className="min-h-0 flex-1 overflow-auto">
           <MailboxOverview key={data.id} account={data} canManage={me.can_manage} />
         </TabsContent>
         {me.can_view_rules ? (
-          <TabsContent value="rules" className="min-h-0 overflow-auto pt-3">
+          <TabsContent value="rules" className="min-h-0 flex-1 overflow-auto">
             <MailboxRules accountId={id} email={data.email} canManage={me.can_manage_rules} />
           </TabsContent>
         ) : null}
         {me.can_read_mail ? (
-          <TabsContent value="mail" className="min-h-0 overflow-hidden pt-3">
+          <TabsContent value="mail" className="min-h-0 flex-1 overflow-hidden">
             <MailboxMail accountId={id} email={data.email} canManageMail={me.can_manage_mail} />
           </TabsContent>
         ) : null}

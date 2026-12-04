@@ -25,7 +25,7 @@ import { downloadCsv, generateCsv } from '@/lib/csv-export'
 import { useRowSelection, type RowSelection } from '@/lib/row-selection'
 import { tableSelectionScope } from '@/lib/search-params'
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
-import { Pagination } from '@/components/pagination'
+import { Pagination, type CursorPagination } from '@/components/pagination'
 import { TableScroll } from '@/components/table-scroll'
 
 const facetLoaders = {
@@ -33,6 +33,10 @@ const facetLoaders = {
   lists: api.listFacets,
   queue: api.queueFacets,
   audit: api.auditFacets,
+  'native-groups': api.nativeGroupFacets,
+  'native-resources': api.nativeResourceFacets,
+  'native-roles': api.nativeRoleFacets,
+  'native-oauth-clients': api.nativeOAuthClientFacets,
 }
 
 function updateFilter<T>(controls: TableControls<T>, column: string, value: string) {
@@ -180,94 +184,52 @@ function ColumnFilter<T>({
   )
 }
 
-export function TableToolbar<T>({ controls }: { controls: TableControls<T> }) {
+export function TableToolbar<T>({
+  controls,
+  searchPlaceholder,
+}: {
+  controls: TableControls<T>
+  searchPlaceholder?: string
+}) {
   const { t } = useI18n()
-  const filtersName = t('common.filters')
-  const active =
-    controls.q || controls.sort || Object.values(controls.filters).some((values) => values.length)
+  const filteredColumns = controls.columns.filter((column) => controls.filters[column.id]?.length)
+  const activeCount =
+    Number(Boolean(controls.q)) + Number(Boolean(controls.sort)) + filteredColumns.length
   return (
     <div data-slot="table-toolbar" className="flex shrink-0 flex-wrap items-center gap-2">
       <SearchInput
         value={controls.q}
         onChange={controls.onQ}
-        placeholder={t('common.search')}
+        placeholder={searchPlaceholder ?? t('common.search')}
         className="w-full sm:w-72"
       />
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button variant="outline" size="sm">
-            <Filter className="size-4" aria-hidden />
-            {filtersName}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          aria-label={filtersName}
-          className="flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-1"
-        >
-          {controls.columns.map((column) => (
-            <div key={column.id} className="flex items-center justify-between gap-2">
-              <span className="text-sm">{column.header}</span>
-              <div className="flex items-center gap-1">
-                <SortButton column={column} controls={controls} iconOnly />
-                <ColumnFilter column={column} controls={controls} />
-              </div>
-            </div>
-          ))}
-        </PopoverContent>
-      </Popover>
-      {controls.sort ? (
+      {filteredColumns.map((column) => (
         <Button
+          key={column.id}
           variant="secondary"
           size="sm"
-          onClick={() => controls.onSort(undefined)}
-          aria-label={t('common.sortClear')}
+          onClick={() => {
+            const filters = { ...controls.filters }
+            delete filters[column.id]
+            controls.onFilters(filters)
+          }}
+          aria-label={`${t('common.clear')}: ${column.header}`}
         >
-          {controls.columns.find((column) => column.id === controls.sort?.column)?.header}
-          {controls.sort.direction === 'asc' ? (
-            <ArrowUp className="size-3.5" aria-hidden />
-          ) : (
-            <ArrowDown className="size-3.5" aria-hidden />
-          )}
+          {column.header} ({controls.filters[column.id].length})
           <X className="size-3.5" aria-hidden />
         </Button>
-      ) : null}
-      {controls.columns
-        .filter((column) => controls.filters[column.id]?.length)
-        .map((column) => (
-          <Button
-            key={column.id}
-            variant="secondary"
-            size="sm"
-            onClick={() => {
-              const filters = { ...controls.filters }
-              delete filters[column.id]
-              controls.onFilters(filters)
-            }}
-            aria-label={`${t('common.clear')}: ${column.header}`}
-          >
-            {column.header} ({controls.filters[column.id].length})
-            <X className="size-3.5" aria-hidden />
-          </Button>
-        ))}
-      {active ? (
+      ))}
+      {activeCount > 1 ? (
         <Button variant="ghost" size="sm" onClick={controls.onReset}>
           <RotateCcw className="size-4" aria-hidden />
-          {t('common.resetFilters')}
+          {t('common.resetTable')}
         </Button>
       ) : null}
     </div>
   )
 }
 
-function SortButton<T>({
-  column,
-  controls,
-  iconOnly = false,
-}: {
-  column: ColumnDef<T>
-  controls: TableControls<T>
-  iconOnly?: boolean
-}) {
+function SortButton<T>({ column, controls }: { column: ColumnDef<T>; controls: TableControls<T> }) {
   const { t } = useI18n()
   const direction = controls.sort?.column === column.id ? controls.sort.direction : undefined
   const Icon = direction === 'asc' ? ArrowUp : direction === 'desc' ? ArrowDown : ArrowUpDown
@@ -280,7 +242,7 @@ function SortButton<T>({
       aria-label={`${column.header}: ${t(next === 'asc' ? 'common.sortAsc' : next === 'desc' ? 'common.sortDesc' : 'common.sortClear')}`}
       onClick={() => controls.onSort(next ? { column: column.id, direction: next } : undefined)}
     >
-      {!iconOnly ? column.header : null}
+      {column.header}
       <Icon className="size-3.5 shrink-0" aria-hidden />
     </Button>
   )
@@ -314,6 +276,8 @@ export function LocalDataTable<T>({
   columns,
   rowKey,
   emptyMessage,
+  searchPlaceholder,
+  cursorPagination,
   selectable = false,
   exportFilename = 'export',
   renderActions,
@@ -321,7 +285,9 @@ export function LocalDataTable<T>({
   data: readonly T[]
   columns: ColumnDef<T>[]
   rowKey: (row: T) => string
-  emptyMessage?: string
+  emptyMessage?: ReactNode
+  searchPlaceholder?: string
+  cursorPagination?: CursorPagination
   selectable?: boolean
   exportFilename?: string
   renderActions?: (row: T) => ReactNode
@@ -362,7 +328,23 @@ export function LocalDataTable<T>({
     [data, columns, state],
   )
   const currentPage = Math.min(page, Math.max(0, Math.ceil(matching.length / perPage) - 1))
-  const rows = matching.slice(currentPage * perPage, (currentPage + 1) * perPage)
+  const rows = cursorPagination
+    ? matching
+    : matching.slice(currentPage * perPage, (currentPage + 1) * perPage)
+  const pagination =
+    cursorPagination ??
+    (data.length > DEFAULT_PAGE_SIZE
+      ? {
+          page: currentPage,
+          perPage,
+          total: matching.length,
+          onPage: setPage,
+          onPerPage: (size: number) => {
+            setPerPage(size)
+            setPage(0)
+          },
+        }
+      : undefined)
   const selection = useRowSelection(
     tableSelectionScope({ q: state.q, filters: JSON.stringify(state.filters) }),
     rows,
@@ -384,7 +366,7 @@ export function LocalDataTable<T>({
 
   return (
     <div className="flex max-h-full min-h-0 min-w-0 flex-col gap-2">
-      <TableToolbar controls={controls} />
+      <TableToolbar controls={controls} searchPlaceholder={searchPlaceholder} />
 
       {selectable ? (
         <TableBulkActions
@@ -401,7 +383,11 @@ export function LocalDataTable<T>({
         />
       ) : null}
 
-      <TableScroll label={t('common.tableRegion')} className="flex-auto">
+      <TableScroll
+        key={cursorPagination && `${cursorPagination.page}:${cursorPagination.perPage}`}
+        label={t('common.tableRegion')}
+        className="flex-auto"
+      >
         <Table>
           <TableHeader>
             <TableRow>
@@ -457,18 +443,7 @@ export function LocalDataTable<T>({
           </TableBody>
         </Table>
       </TableScroll>
-      {data.length > DEFAULT_PAGE_SIZE ? (
-        <Pagination
-          page={currentPage}
-          perPage={perPage}
-          total={matching.length}
-          onPage={setPage}
-          onPerPage={(size) => {
-            setPerPage(size)
-            setPage(0)
-          }}
-        />
-      ) : null}
+      {pagination ? <Pagination {...pagination} /> : null}
     </div>
   )
 }

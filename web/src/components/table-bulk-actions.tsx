@@ -1,7 +1,5 @@
 import { useId, useState } from 'react'
-import { CheckSquare } from 'lucide-react'
-
-import { ActionGroup } from '@/components/ui/action-group'
+import { ActionGroup } from '@piping-space/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -88,13 +86,12 @@ export function TableBulkActions<T extends BulkActionTarget>({
         <ActionGroup
           role="group"
           aria-label={t('common.actions')}
-          className="shrink-0 rounded-md border bg-background px-2 py-1.5"
+          className="shrink-0 border-b px-2 py-1.5"
         >
           <div className="flex flex-wrap items-center gap-1.5">
-            <CheckSquare className="size-4 text-primary" aria-hidden />
             <span className="text-sm font-medium">{t('common.selectedCount', { count })}</span>
             {scopeHint ? (
-              <span className="text-xs text-muted-foreground">({scopeHint})</span>
+              <span className="text-sm text-muted-foreground">{scopeHint}</span>
             ) : null}
           </div>
 

@@ -13,6 +13,7 @@ export const catalogs = { en, ru } as const
 export type Language = keyof typeof catalogs
 
 export const LANGUAGE_STORAGE_KEY = 'starmin.lang'
+export const USER_LANGUAGE_STORAGE_KEY = 'starmin.user.lang'
 
 export type MessageParams = Record<string, string | number>
 

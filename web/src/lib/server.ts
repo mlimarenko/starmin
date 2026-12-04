@@ -122,3 +122,18 @@ export function serverSettingsPatch(
     ? ({ section: stored.section, changes } as SettingsPatch)
     : null
 }
+
+/** Mirrors the native two-part event-name grammar, including the 50-character cap. */
+export function validEventName(event: string) {
+  if (event.length > 50) return false
+  const parts = event.split('.')
+  if (parts.length !== 2) return false
+  return parts.every(
+    (part) =>
+      part.length > 0 &&
+      part.length <= 64 &&
+      /^[a-z][a-z0-9-]*$/.test(part) &&
+      !part.endsWith('-') &&
+      !part.includes('--'),
+  )
+}

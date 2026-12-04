@@ -27,6 +27,14 @@ export interface TableControls<T> extends TableState {
   onSort: (value?: TableSort) => void
   onFilters: (value: TableFilters) => void
   onReset: () => void
-  resource?: 'accounts' | 'lists' | 'queue' | 'audit'
+  resource?:
+    | 'accounts'
+    | 'lists'
+    | 'queue'
+    | 'audit'
+    | 'native-groups'
+    | 'native-resources'
+    | 'native-roles'
+    | 'native-oauth-clients'
   facets?: (column: ColumnDef<T>) => TableFacetOption[]
 }

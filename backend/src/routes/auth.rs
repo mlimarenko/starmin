@@ -210,13 +210,14 @@ pub(crate) async fn sso_callback(
         Some(pending_state) => auth::clear_sso_binding_cookie(jar, pending_state),
         None => jar,
     };
+    let login = |query: &str| Redirect::to(&state.settings.server.admin_base_path.path(query));
     if q.error.is_some() {
         tracing::warn!("SSO returned an error");
-        return (clear(jar), Redirect::to("/login?error=sso")).into_response();
+        return (clear(jar), login("/login?error=sso")).into_response();
     }
     let (Some(code), Some(login_state)) = (q.code.as_deref(), q.state.as_deref()) else {
         tracing::warn!("SSO returned an error");
-        return (clear(jar), Redirect::to("/login?error=sso")).into_response();
+        return (clear(jar), login("/login?error=sso")).into_response();
     };
     let binding = jar
         .get(&auth::sso_binding_cookie_name(login_state))
@@ -227,10 +228,10 @@ pub(crate) async fn sso_callback(
     let result = finish_sso(&state, sso, jar, code, login_state, binding.as_deref(), ip).await;
     let (jar, redirect) = match result {
         Ok((jar, return_to)) => (jar, Redirect::to(&return_to)),
-        Err(AppError::Forbidden) => (original, Redirect::to("/login?error=auth.forbidden")),
+        Err(AppError::Forbidden) => (original, login("/login?error=auth.forbidden")),
         Err(e) => {
             tracing::warn!(error = %e, "SSO sign-in failed");
-            (original, Redirect::to("/login?error=sso"))
+            (original, login("/login?error=sso"))
         }
     };
     (clear(jar), redirect).into_response()
@@ -336,6 +337,7 @@ mod tests {
         Sso::new(
             settings.auth.oidc.as_ref().unwrap(),
             &settings.server.admin.public_origin,
+            &settings.server.admin_base_path,
         )
         .unwrap()
     }

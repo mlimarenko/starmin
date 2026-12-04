@@ -8,6 +8,7 @@
  */
 
 import type { CreateClientConfig } from './generated/client.gen'
+import { adminPath } from '@/lib/admin-path'
 
 const CSRF_HEADER = 'X-CSRF-Token'
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS'])
@@ -22,9 +23,10 @@ export function setCsrfToken(token: string | null): void {
 type UnauthorizedHandler = () => void
 
 function defaultUnauthorizedHandler(): void {
-  if (typeof location === 'undefined' || location.pathname === '/login') return
-  const returnTo = location.pathname + location.search
-  location.assign(`/login?return_to=${encodeURIComponent(returnTo)}`)
+  const login = adminPath('/login')
+  if (typeof location === 'undefined' || location.pathname === login) return
+  const returnTo = location.pathname + location.search + location.hash
+  location.assign(`${login}?return_to=${encodeURIComponent(returnTo)}`)
 }
 
 let unauthorizedHandler: UnauthorizedHandler = defaultUnauthorizedHandler
@@ -42,7 +44,7 @@ export function isAuthRequest(url: string): boolean {
   } catch {
     // keep the raw value; every panel path is a normal URL in practice
   }
-  return path.startsWith(AUTH_PREFIX)
+  return path.startsWith(adminPath(AUTH_PREFIX))
 }
 
 /**
@@ -132,7 +134,7 @@ export async function unwrap<T>(result: SdkResult<T>): Promise<T> {
  */
 export const createClientConfig: CreateClientConfig = (config) => ({
   ...config,
-  baseUrl: '',
+  baseUrl: adminPath(''),
   credentials: 'same-origin',
   fetch: apiFetch,
 })

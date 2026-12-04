@@ -85,8 +85,8 @@ Read-only and destructive annotations are hints, not authorization.
 
 Directory, mailbox rules, mail, queue, metrics, audit, spam, server settings, branding and users are exposed.
 Server tools are `server_settings` (GET `/server/settings`), `save_server_settings` (PATCH `/server/settings`),
-`run_server_action` (POST `/server/actions`), `run_server_diagnostic` (POST `/server/diagnostics`)
-and `server_logs` (GET `/server/logs`). Saves address one typed native object, preserving omitted
+`run_server_action` (POST `/server/actions`), `run_server_diagnostic` (POST `/server/diagnostics`),
+`server_logs` (GET `/server/logs`) and `server_cluster` (GET `/server/cluster`). Saves address one typed native object, preserving omitted
 properties. SMTP numeric fallbacks preserve conditional branches and require `replaceComplex: true`
 to replace a nonliteral fallback. Actions and fixed synthetic diagnostic fixtures require
 `confirm: true`; neither accepts arbitrary native commands or network targets. System saves

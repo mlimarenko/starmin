@@ -15,9 +15,11 @@ import { Route as AppIndexRouteImport } from './routes/_app.index'
 import { Route as AppAccessRouteImport } from './routes/_app.access'
 import { Route as AppAuditRouteImport } from './routes/_app.audit'
 import { Route as AppBrandingRouteImport } from './routes/_app.branding'
+import { Route as AppNativeDirectoryRouteImport } from './routes/_app.native-directory'
 import { Route as AppQueueRouteImport } from './routes/_app.queue'
 import { Route as AppServerRouteImport } from './routes/_app.server'
 import { Route as AppSpamRouteImport } from './routes/_app.spam'
+import { Route as AppTasksRouteImport } from './routes/_app.tasks'
 import { Route as AppTokensRouteImport } from './routes/_app.tokens'
 import { Route as AppListsIndexRouteImport } from './routes/_app.lists.index'
 import { Route as AppListsIdRouteImport } from './routes/_app.lists.$id'
@@ -53,6 +55,11 @@ const AppBrandingRoute = AppBrandingRouteImport.update({
   path: '/branding',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNativeDirectoryRoute = AppNativeDirectoryRouteImport.update({
+  id: '/native-directory',
+  path: '/native-directory',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppQueueRoute = AppQueueRouteImport.update({
   id: '/queue',
   path: '/queue',
@@ -66,6 +73,11 @@ const AppServerRoute = AppServerRouteImport.update({
 const AppSpamRoute = AppSpamRouteImport.update({
   id: '/spam',
   path: '/spam',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTasksRoute = AppTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
   getParentRoute: () => AppRoute,
 } as any)
 const AppTokensRoute = AppTokensRouteImport.update({
@@ -100,9 +112,11 @@ export interface FileRoutesByFullPath {
   '/access': typeof AppAccessRoute
   '/audit': typeof AppAuditRoute
   '/branding': typeof AppBrandingRoute
+  '/native-directory': typeof AppNativeDirectoryRoute
   '/queue': typeof AppQueueRoute
   '/server': typeof AppServerRoute
   '/spam': typeof AppSpamRoute
+  '/tasks': typeof AppTasksRoute
   '/tokens': typeof AppTokensRoute
   '/lists/$id': typeof AppListsIdRoute
   '/mailboxes/$id': typeof AppMailboxesIdRoute
@@ -114,9 +128,11 @@ export interface FileRoutesByTo {
   '/access': typeof AppAccessRoute
   '/audit': typeof AppAuditRoute
   '/branding': typeof AppBrandingRoute
+  '/native-directory': typeof AppNativeDirectoryRoute
   '/queue': typeof AppQueueRoute
   '/server': typeof AppServerRoute
   '/spam': typeof AppSpamRoute
+  '/tasks': typeof AppTasksRoute
   '/tokens': typeof AppTokensRoute
   '/': typeof AppIndexRoute
   '/lists/$id': typeof AppListsIdRoute
@@ -131,9 +147,11 @@ export interface FileRoutesById {
   '/_app/access': typeof AppAccessRoute
   '/_app/audit': typeof AppAuditRoute
   '/_app/branding': typeof AppBrandingRoute
+  '/_app/native-directory': typeof AppNativeDirectoryRoute
   '/_app/queue': typeof AppQueueRoute
   '/_app/server': typeof AppServerRoute
   '/_app/spam': typeof AppSpamRoute
+  '/_app/tasks': typeof AppTasksRoute
   '/_app/tokens': typeof AppTokensRoute
   '/_app/': typeof AppIndexRoute
   '/_app/lists/$id': typeof AppListsIdRoute
@@ -149,9 +167,11 @@ export interface FileRouteTypes {
     | '/access'
     | '/audit'
     | '/branding'
+    | '/native-directory'
     | '/queue'
     | '/server'
     | '/spam'
+    | '/tasks'
     | '/tokens'
     | '/lists/$id'
     | '/mailboxes/$id'
@@ -163,9 +183,11 @@ export interface FileRouteTypes {
     | '/access'
     | '/audit'
     | '/branding'
+    | '/native-directory'
     | '/queue'
     | '/server'
     | '/spam'
+    | '/tasks'
     | '/tokens'
     | '/'
     | '/lists/$id'
@@ -179,9 +201,11 @@ export interface FileRouteTypes {
     | '/_app/access'
     | '/_app/audit'
     | '/_app/branding'
+    | '/_app/native-directory'
     | '/_app/queue'
     | '/_app/server'
     | '/_app/spam'
+    | '/_app/tasks'
     | '/_app/tokens'
     | '/_app/'
     | '/_app/lists/$id'
@@ -239,6 +263,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBrandingRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/native-directory': {
+      id: '/_app/native-directory'
+      path: '/native-directory'
+      fullPath: '/native-directory'
+      preLoaderRoute: typeof AppNativeDirectoryRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/queue': {
       id: '/_app/queue'
       path: '/queue'
@@ -258,6 +289,13 @@ declare module '@tanstack/react-router' {
       path: '/spam'
       fullPath: '/spam'
       preLoaderRoute: typeof AppSpamRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tasks': {
+      id: '/_app/tasks'
+      path: '/tasks'
+      fullPath: '/tasks'
+      preLoaderRoute: typeof AppTasksRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/tokens': {
@@ -302,9 +340,11 @@ interface AppRouteChildren {
   AppAccessRoute: typeof AppAccessRoute
   AppAuditRoute: typeof AppAuditRoute
   AppBrandingRoute: typeof AppBrandingRoute
+  AppNativeDirectoryRoute: typeof AppNativeDirectoryRoute
   AppQueueRoute: typeof AppQueueRoute
   AppServerRoute: typeof AppServerRoute
   AppSpamRoute: typeof AppSpamRoute
+  AppTasksRoute: typeof AppTasksRoute
   AppTokensRoute: typeof AppTokensRoute
   AppIndexRoute: typeof AppIndexRoute
   AppListsIdRoute: typeof AppListsIdRoute
@@ -317,9 +357,11 @@ const AppRouteChildren: AppRouteChildren = {
   AppAccessRoute: AppAccessRoute,
   AppAuditRoute: AppAuditRoute,
   AppBrandingRoute: AppBrandingRoute,
+  AppNativeDirectoryRoute: AppNativeDirectoryRoute,
   AppQueueRoute: AppQueueRoute,
   AppServerRoute: AppServerRoute,
   AppSpamRoute: AppSpamRoute,
+  AppTasksRoute: AppTasksRoute,
   AppTokensRoute: AppTokensRoute,
   AppIndexRoute: AppIndexRoute,
   AppListsIdRoute: AppListsIdRoute,

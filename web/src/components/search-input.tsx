@@ -85,7 +85,7 @@ export function SearchInput({
           defaultValue={value}
           onChange={(event) => handleInput(event.target.value)}
           placeholder={placeholder}
-          className="pl-8"
+          className="pr-9 pl-8 [&::-webkit-search-cancel-button]:appearance-none"
           aria-label={placeholder}
         />
         {value ? (

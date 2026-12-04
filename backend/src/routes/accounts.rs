@@ -86,6 +86,17 @@ pub(crate) enum AccountKind {
     Group,
 }
 
+impl AccountKind {
+    fn from_native(account: &Value) -> Option<Self> {
+        // Groups keep the shared-mailbox workflow. Calendar resources own a separate route.
+        match account.get("@type").and_then(Value::as_str) {
+            Some("User") => Some(Self::User),
+            Some("Group") => Some(Self::Group),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub(crate) struct AccountSummary {
     pub(crate) id: String,
@@ -120,7 +131,7 @@ pub(crate) struct ListRef {
     pub(crate) email: String,
 }
 
-fn summary(v: &Value, domains: &Domains) -> AccountSummary {
+fn summary(v: &Value, domains: &Domains, kind: AccountKind) -> AccountSummary {
     AccountSummary {
         id: v["id"].as_str().unwrap_or_default().to_owned(),
         email: v["emailAddress"].as_str().unwrap_or_default().to_owned(),
@@ -130,11 +141,7 @@ fn summary(v: &Value, domains: &Domains) -> AccountSummary {
             .cloned()
             .unwrap_or_default(),
         description: v["description"].as_str().map(str::to_owned),
-        kind: if v["@type"] == "Group" {
-            AccountKind::Group
-        } else {
-            AccountKind::User
-        },
+        kind,
         used_bytes: v["usedDiskQuota"].as_u64().unwrap_or(0),
         quota_bytes: v["quotas"]["maxDiskQuota"].as_u64().filter(|q| *q > 0),
         locked: is_locked(&v["permissions"]),
@@ -223,10 +230,10 @@ impl TableSpec for AccountSpec {
     }
 }
 
-fn account_row(v: &Value, domains: &Domains) -> AccountRow {
-    AccountRow {
-        summary: summary(v, domains),
-    }
+fn account_row(v: &Value, domains: &Domains) -> Option<AccountRow> {
+    Some(AccountRow {
+        summary: summary(v, domains, AccountKind::from_native(v)?),
+    })
 }
 
 #[utoipa::path(get, path = "/api/v1/accounts", tag = "accounts", operation_id = "accounts_list", params(TableParams),
@@ -294,7 +301,7 @@ async fn load(state: &AdminState) -> AppResult<Vec<AccountRow>> {
         .accounts(&state.stalwart)
         .await?
         .iter()
-        .map(|v| account_row(v, &domains))
+        .filter_map(|v| account_row(v, &domains))
         .collect())
 }
 
@@ -310,9 +317,20 @@ pub(crate) async fn fetch(state: &AdminState, id: &str) -> AppResult<Value> {
             ] }),
         )
         .await?;
-    got["list"]
-        .get(0)
-        .cloned()
+    let rows = got["list"]
+        .as_array()
+        .ok_or_else(|| AppError::upstream("malformed native mailbox response"))?;
+    let account = match rows.as_slice() {
+        [account] if account["id"].as_str() == Some(id) => account,
+        [] => return Err(AppError::NotFound("mailbox")),
+        _ => {
+            return Err(AppError::upstream(
+                "native mailbox response did not match the requested id",
+            ));
+        }
+    };
+    AccountKind::from_native(account)
+        .map(|_| account.clone())
         .ok_or(AppError::NotFound("mailbox"))
 }
 
@@ -328,6 +346,7 @@ pub(crate) async fn details(
 }
 
 async fn detail(state: &AdminState, v: &Value) -> AppResult<AccountDetail> {
+    let kind = AccountKind::from_native(v).ok_or(AppError::NotFound("mailbox"))?;
     let domains = state.directory.domains(&state.stalwart).await?;
     let mine: BTreeSet<String> = addresses_of(v, &domains).into_iter().collect();
     let lists = state
@@ -350,7 +369,7 @@ async fn detail(state: &AdminState, v: &Value) -> AppResult<AccountDetail> {
         .map(|m| m.values().collect())
         .unwrap_or_default();
     Ok(AccountDetail {
-        summary: summary(v, &domains),
+        summary: summary(v, &domains, kind),
         created_at: v["createdAt"].as_str().and_then(|s| s.parse().ok()),
         has_password: credentials.iter().any(|c| c["@type"] == "Password"),
         app_credentials: credentials

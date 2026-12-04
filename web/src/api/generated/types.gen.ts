@@ -40,6 +40,18 @@ export type AccountSummary = {
     used_bytes: number;
 };
 
+export type AcmeChallengeType = 'TlsAlpn01' | 'DnsPersist01' | 'Dns01' | 'Http01';
+
+export type AcmeProviderView = {
+    challengeType: AcmeChallengeType;
+    description: string;
+    id: string;
+    renewBefore: AcmeRenewBefore;
+    reuseKey: boolean;
+};
+
+export type AcmeRenewBefore = 'R12' | 'R23' | 'R34' | 'R45';
+
 export type Activation = 'unknown' | 'pending_reload' | 'pending_restart';
 
 /**
@@ -168,6 +180,8 @@ export type BlockedIps = {
     items: Array<BlockedIpView>;
 };
 
+export type BookingMode = 'manual' | 'automatic';
+
 /**
  * The admin-facing shape: the stored values plus the defaults a reset would restore.
  */
@@ -265,6 +279,14 @@ export type BulkResult = {
  */
 export type Capability = 'view-directory' | 'manage-directory' | 'read-mail' | 'manage-mail' | 'view-audit' | 'view-metrics' | 'view-spam' | 'manage-spam' | 'manage-branding' | 'view-queue' | 'manage-queue' | 'view-rules' | 'manage-rules' | 'manage-users' | 'view-server' | 'manage-server' | 'run-server-actions' | 'run-diagnostics';
 
+export type CertificateView = {
+    id: string;
+    issuer: string;
+    notValidAfter: string;
+    notValidBefore: string;
+    subjectAlternativeNames: Array<string>;
+};
+
 /**
  * Native classifier training settings (`x:SpamClassifier`).
  */
@@ -323,6 +345,19 @@ export type CleanupSelection = {
     kind: 'trash';
 };
 
+export type ClusterNodeStatus = 'active' | 'stale' | 'inactive';
+
+export type ClusterNodeView = {
+    hostname: string;
+    lastRenewal: string;
+    nodeId: number;
+    status: ClusterNodeStatus;
+};
+
+export type ClusterView = {
+    nodes: Array<ClusterNodeView>;
+};
+
 /**
  * How much of the requested window the panel actually stored and whether it is usable.
  */
@@ -359,6 +394,19 @@ export type CreateAccount = {
     quota_bytes?: number | null;
 };
 
+export type CreateDomain = {
+    description?: string | null;
+    name: string;
+};
+
+export type CreateGroup = {
+    description?: string | null;
+    /**
+     * Full address of the new group; its domain must exist in Stalwart.
+     */
+    email: string;
+};
+
 export type CreateList = {
     /**
      * Additional addresses of the list itself.
@@ -373,6 +421,21 @@ export type CreateList = {
      * Initial members; an address need not exist in the directory to receive mail.
      */
     members: Array<string>;
+};
+
+export type CreateResource = {
+    booking?: BookingMode;
+    /**
+     * Seats or units; absent or 0 means unbounded.
+     */
+    capacity?: number | null;
+    description?: string | null;
+    /**
+     * Full address of the new resource; its domain must exist in Stalwart.
+     */
+    email: string;
+    kind: ResourceKind;
+    location?: string | null;
 };
 
 export type CreateToken = {
@@ -478,6 +541,28 @@ export type DiagnosticsResult = {
     spf_mail_from_result: AuthResult;
 };
 
+export type DkimPolicy = {
+    mode: 'manual';
+} | {
+    mode: 'automatic';
+    rsa_key_size: RsaKeySize;
+};
+
+export type DkimRsaSizeChange = {
+    expected: RsaKeySize;
+    size: RsaKeySize;
+};
+
+export type DkimSignatureView = {
+    algorithm: string;
+    created_at: string;
+    domain_id: string;
+    id: string;
+    next_transition_at?: string | null;
+    selector: string;
+    stage: string;
+};
+
 export type DmarcPolicy = 'none' | 'quarantine' | 'reject' | 'unspecified';
 
 /**
@@ -556,6 +641,16 @@ export type Domain = {
     name: string;
 };
 
+export type DomainDnsZone = {
+    name: string;
+    zone_file: string;
+};
+
+export type DomainInventory = {
+    domains: Array<NativeDomain>;
+    signatures: Array<DkimSignatureView>;
+};
+
 export type ErrorBody = {
     /**
      * Stable machine code, e.g. `address.taken`.
@@ -565,6 +660,25 @@ export type ErrorBody = {
      * English description for logs and API clients.
      */
     message: string;
+};
+
+export type EventLevel = 'disable' | 'error' | 'warn' | 'info' | 'debug' | 'trace';
+
+export type EventPolicy = 'include' | 'exclude';
+
+export type EventTracingCreate = {
+    event: string;
+    level: EventLevel;
+};
+
+export type EventTracingPatch = {
+    level: EventLevel;
+};
+
+export type EventTracingView = {
+    event: string;
+    id: string;
+    level: EventLevel;
 };
 
 /**
@@ -627,6 +741,23 @@ export type FtrlParameters = {
     num_features: ModelSize;
 };
 
+export type GroupDetail = GroupSummary & {
+    created_at?: string | null;
+    members: Array<string>;
+};
+
+export type GroupSummary = {
+    aliases: Array<string>;
+    description?: string | null;
+    domain: string;
+    email: string;
+    id: string;
+    /**
+     * User accounts whose `memberGroupIds` contains this group.
+     */
+    member_count: number;
+};
+
 export type Health = {
     database: boolean;
     stalwart: boolean;
@@ -644,6 +775,25 @@ export type ImapSettings = {
     maxConcurrentConnections?: number | null;
     maxRequestSize?: number | null;
     rateLimit?: Rate | null;
+};
+
+export type IndexQueueList = {
+    items: Array<IndexQueueView>;
+};
+
+export type IndexQueueState = 'running' | 'failed' | 'unknown';
+
+export type IndexQueueView = {
+    id: string;
+    /**
+     * Native index name, e.g. `email`, `calendar`, `contacts` or `file`.
+     */
+    index: string;
+    partition: number;
+    queued_deletions: number;
+    queued_updates: number;
+    retry_at?: string | null;
+    state: IndexQueueState;
 };
 
 export type JmapSettings = {
@@ -758,6 +908,90 @@ export type LogsResult = {
     pagination_limited: boolean;
 };
 
+export type MailReportDirection = 'received' | 'outgoing';
+
+export type MailReportKind = 'dmarc' | 'tls' | 'arf';
+
+export type MailReportList = {
+    items: Array<MailReportView>;
+    /**
+     * Per-source state: genuine empty, readable, bounded coverage or unavailable.
+     */
+    sources: Array<MailReportSourceView>;
+    /**
+     * Native report count, or `null` if any selected source could not be read.
+     */
+    total?: number | null;
+};
+
+/**
+ * Selected report source family for the bounded inventory.
+ */
+export type MailReportSource = 'all' | 'dmarc' | 'tls' | 'arf';
+
+export type MailReportSourceState = 'ready' | 'empty' | 'unavailable';
+
+export type MailReportSourceView = {
+    /**
+     * True when the response contains fewer rows than the native query counted.
+     */
+    bounded: boolean;
+    direction: MailReportDirection;
+    kind: MailReportKind;
+    /**
+     * Rows included in this bounded response for the source.
+     */
+    returned: number;
+    state: MailReportSourceState;
+    /**
+     * Native count when the source was readable; `null` when it was unavailable.
+     */
+    total?: number | null;
+};
+
+export type MailReportView = {
+    direction: MailReportDirection;
+    /**
+     * Policy domain for a DMARC report, or the local domain of an outgoing TLS report.
+     */
+    domain?: string | null;
+    /**
+     * TLS policy domains named in the report; empty for DMARC.
+     */
+    domains: Array<string>;
+    /**
+     * Native expiry time for incoming reports, or delivery time for outgoing ones.
+     */
+    due_at?: string | null;
+    failed_sessions?: number | null;
+    id: string;
+    kind: MailReportKind;
+    /**
+     * Reporting organisation, when the report body was readable.
+     */
+    organization?: string | null;
+    period_end?: string | null;
+    period_start?: string | null;
+    /**
+     * TLS policy count.
+     */
+    policy_count?: number | null;
+    /**
+     * DMARC record count.
+     */
+    record_count?: number | null;
+    report_id?: string | null;
+    /**
+     * Native receive time for incoming reports, or creation time for outgoing ones.
+     */
+    stored_at?: string | null;
+    successful_sessions?: number | null;
+    /**
+     * False for metadata-only ARF or when no DMARC/TLS summary could be read.
+     */
+    summary_available: boolean;
+};
+
 /**
  * Explicit capability flags for the signed-in operator. The UI gates on these names, so they
  * stay as flat booleans rather than a set that would change the wire shape.
@@ -843,6 +1077,17 @@ export type MetricGroup = {
  */
 export type ModelSize = '16' | '17' | '18' | '19' | '20' | '21' | '22' | '23' | '24' | '25' | '26' | '27' | '28';
 
+export type NativeDomain = {
+    description?: string | null;
+    dkim: DkimPolicy;
+    /**
+     * Stored registry flag, not an observation of mail handling or sign-in.
+     */
+    enabled: boolean;
+    id: string;
+    name: string;
+};
+
 /**
  * Replacing a nonliteral default requires an explicit, per-field acknowledgement.
  */
@@ -856,6 +1101,27 @@ export type NumericFallback = {
     conditional: boolean;
     value?: number | null;
 };
+
+export type OAuthClientDetail = OAuthClientSummary & {
+    contacts: Array<string>;
+    created_at?: string | null;
+    expires_at?: string | null;
+    post_logout_redirect_uris: Array<string>;
+    redirect_uris: Array<string>;
+};
+
+export type OAuthClientSummary = {
+    client_id: string;
+    description?: string | null;
+    grant_types: Array<OAuthGrantType>;
+    id: string;
+    redirect_uri_count: number;
+    scopes: Array<OAuthScope>;
+};
+
+export type OAuthGrantType = 'authorizationCode' | 'refreshToken' | 'deviceCode';
+
+export type OAuthScope = 'mail' | 'contacts' | 'calendars' | 'files' | 'full' | 'security' | 'settings';
 
 /**
  * Current snapshot summary.
@@ -927,6 +1193,24 @@ export type PageAuditEntry = {
     total: number;
 };
 
+export type PageGroupSummary = {
+    items: Array<{
+        aliases: Array<string>;
+        description?: string | null;
+        domain: string;
+        email: string;
+        id: string;
+        /**
+         * User accounts whose `memberGroupIds` contains this group.
+         */
+        member_count: number;
+    }>;
+    /**
+     * Total number of matching records.
+     */
+    total: number;
+};
+
 export type PageListSummary = {
     items: Array<{
         aliases: Array<string>;
@@ -960,6 +1244,21 @@ export type PageMessageSummary = {
     total: number;
 };
 
+export type PageOAuthClientSummary = {
+    items: Array<{
+        client_id: string;
+        description?: string | null;
+        grant_types: Array<OAuthGrantType>;
+        id: string;
+        redirect_uri_count: number;
+        scopes: Array<OAuthScope>;
+    }>;
+    /**
+     * Total number of matching records.
+     */
+    total: number;
+};
+
 export type PageQueuedSummary = {
     items: Array<{
         created_at?: string | null;
@@ -980,6 +1279,50 @@ export type PageQueuedSummary = {
      * Total number of matching records.
      */
     total: number;
+};
+
+export type PageResourceSummary = {
+    items: Array<{
+        aliases: Array<string>;
+        booking: BookingMode;
+        capacity?: number | null;
+        description?: string | null;
+        domain: string;
+        email: string;
+        id: string;
+        kind: ResourceKind;
+        location?: string | null;
+    }>;
+    /**
+     * Total number of matching records.
+     */
+    total: number;
+};
+
+export type PageRoleSummary = {
+    items: Array<{
+        description: string;
+        id: string;
+        permission_count: number;
+    }>;
+    /**
+     * Total number of matching records.
+     */
+    total: number;
+};
+
+export type PrometheusView = {
+    /**
+     * A secret or username is configured. The values themselves are never returned.
+     */
+    authenticationConfigured: boolean;
+    enabled: boolean;
+    metricsPolicy: EventPolicy;
+    /**
+     * The panel's last scrape, not the stored registry value.
+     */
+    observed: SourceState;
+    serviceName: string;
 };
 
 /**
@@ -1057,6 +1400,39 @@ export type ReportCategory = {
     value?: number | null;
 };
 
+export type ReportDeleteRequest = {
+    /**
+     * The native receive time observed for this incoming report.
+     */
+    expected_stored_at: string;
+};
+
+export type ReportRescheduleRequest = {
+    due_at: string;
+    /**
+     * The scheduled delivery time observed for this outgoing report.
+     */
+    expected_due_at: string;
+};
+
+export type ResourceDetail = ResourceSummary & {
+    created_at?: string | null;
+};
+
+export type ResourceKind = 'room' | 'equipment';
+
+export type ResourceSummary = {
+    aliases: Array<string>;
+    booking: BookingMode;
+    capacity?: number | null;
+    description?: string | null;
+    domain: string;
+    email: string;
+    id: string;
+    kind: ResourceKind;
+    location?: string | null;
+};
+
 export type RetentionSettings = {
     archiveDeletedAccountsFor?: number | null;
     archiveDeletedEmailsFor?: number | null;
@@ -1079,6 +1455,23 @@ export type RoleDefinition = {
     capabilities: Array<Capability>;
     role: Role;
 };
+
+export type RoleDetail = RoleSummary & {
+    disabled_permissions: Array<string>;
+    enabled_permissions: Array<string>;
+    /**
+     * Read-only inheritance.
+     */
+    role_ids: Array<string>;
+};
+
+export type RoleSummary = {
+    description: string;
+    id: string;
+    permission_count: number;
+};
+
+export type RsaKeySize = 'rsa2048' | 'rsa3072' | 'rsa4096';
 
 /**
  * The rules of a mailbox and whether the panel manages its active script.
@@ -1557,12 +1950,75 @@ export type TableFacetPage = {
     total: number;
 };
 
+export type TaskList = {
+    items: Array<TaskView>;
+    /**
+     * Native task count, independent of the bounded page.
+     */
+    total: number;
+};
+
+export type TaskRescheduleRequest = {
+    due_at: string;
+    /**
+     * The exact task row the operator saw; a changed task or timestamp is rejected.
+     */
+    expected: TaskView;
+};
+
+/**
+ * Overall state of one scheduled native task.
+ */
+export type TaskState = 'pending' | 'retry' | 'failed' | 'stalled' | 'unknown';
+
+export type TaskView = {
+    /**
+     * Failed attempt count, or the retry attempt number.
+     */
+    attempt?: number | null;
+    created_at?: string | null;
+    /**
+     * Next attempt, when the native task still has a scheduled time.
+     */
+    due_at?: string | null;
+    /**
+     * First failure, or the latest failure after a retry.
+     */
+    failed_at?: string | null;
+    id: string;
+    /**
+     * Native task type, e.g. `DmarcReportWindow` or `DkimManagement`.
+     */
+    kind: string;
+    state: TaskState;
+    /**
+     * End of the reporting window for report-window tasks.
+     */
+    window_end?: string | null;
+};
+
+export type TelemetrySaveResult = {
+    activation: Activation;
+    telemetry: TelemetryView;
+};
+
+export type TelemetryView = {
+    eventLevels: Array<EventTracingView>;
+    prometheus: PrometheusView;
+    tracers: Array<TracerView>;
+};
+
 /**
  * The two panel accents that carry a brand colour.
  */
 export type ThemeColours = {
     accent: string;
     primary: string;
+};
+
+export type TlsView = {
+    acmeProviders: Array<AcmeProviderView>;
+    certificates: Array<CertificateView>;
 };
 
 export type TokenCapability = {
@@ -1577,6 +2033,22 @@ export type TokenList = {
     mcp_url: string;
     openapi_url: string;
     swagger_url: string;
+};
+
+export type TracerKind = 'log' | 'stdout' | 'journal' | 'otel-http' | 'otel-grpc';
+
+export type TracerPatch = {
+    enable?: boolean | null;
+    level?: LogLevel | null;
+};
+
+export type TracerView = {
+    enabled: boolean;
+    eventsPolicy: EventPolicy;
+    id: string;
+    kind: TracerKind;
+    level: LogLevel;
+    lossy: boolean;
 };
 
 export type UnblockRequest = {
@@ -1604,6 +2076,44 @@ export type UpdateAccount = {
     quota_bytes?: number | null;
 };
 
+export type UpdateDomain = {
+    /**
+     * Empty text clears the stored description.
+     */
+    description?: string | null;
+    dkim_rsa_size?: DkimRsaSizeChange | null;
+    /**
+     * Set the registry flag to true. False leaves the flag unchanged.
+     */
+    enable?: boolean;
+    /**
+     * Expected name of the selected native domain.
+     */
+    name: string;
+};
+
+export type UpdateGroup = {
+    /**
+     * Empty string removes the description.
+     */
+    description?: string | null;
+};
+
+export type UpdateGroupMember = {
+    /**
+     * The user's primary mailbox address; aliases do not select a member.
+     */
+    email: string;
+    /**
+     * Full address of the group shown before the request.
+     */
+    group_email: string;
+    /**
+     * `true` adds the user; `false` removes the user.
+     */
+    member: boolean;
+};
+
 export type UpdateList = {
     /**
      * Members to add; each address is validated and normalized.
@@ -1621,6 +2131,23 @@ export type UpdateList = {
      * Members to remove; an address that is not a member is ignored.
      */
     remove_members?: Array<string> | null;
+};
+
+export type UpdateResource = {
+    booking?: BookingMode | null;
+    /**
+     * 0 removes the capacity limit.
+     */
+    capacity?: number | null;
+    /**
+     * Empty string removes the description.
+     */
+    description?: string | null;
+    kind?: ResourceKind | null;
+    /**
+     * Empty string removes the location.
+     */
+    location?: string | null;
 };
 
 export type UpdateUser = {
@@ -2157,6 +2684,138 @@ export type PutRulesResponses = {
 };
 
 export type PutRulesResponse = PutRulesResponses[keyof PutRulesResponses];
+
+export type NativeDomainInventoryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/domains';
+};
+
+export type NativeDomainInventoryErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type NativeDomainInventoryResponses = {
+    /**
+     * OK
+     */
+    200: DomainInventory;
+};
+
+export type NativeDomainInventoryResponse = NativeDomainInventoryResponses[keyof NativeDomainInventoryResponses];
+
+export type NativeDomainCreateData = {
+    body: CreateDomain;
+    path?: never;
+    query?: never;
+    url: '/api/v1/admin/domains';
+};
+
+export type NativeDomainCreateErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+};
+
+export type NativeDomainCreateResponses = {
+    /**
+     * Created
+     */
+    201: NativeDomain;
+};
+
+export type NativeDomainCreateResponse = NativeDomainCreateResponses[keyof NativeDomainCreateResponses];
+
+export type NativeDomainUpdateData = {
+    body: UpdateDomain;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/domains/{id}';
+};
+
+export type NativeDomainUpdateErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
+};
+
+export type NativeDomainUpdateResponses = {
+    /**
+     * OK
+     */
+    200: NativeDomain;
+};
+
+export type NativeDomainUpdateResponse = NativeDomainUpdateResponses[keyof NativeDomainUpdateResponses];
+
+export type NativeDomainDnsZoneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/admin/domains/{id}/dns-zone';
+};
+
+export type NativeDomainDnsZoneErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type NativeDomainDnsZoneResponses = {
+    /**
+     * OK
+     */
+    200: DomainDnsZone;
+};
+
+export type NativeDomainDnsZoneResponse = NativeDomainDnsZoneResponses[keyof NativeDomainDnsZoneResponses];
 
 export type AuditListData = {
     body?: never;
@@ -2868,6 +3527,593 @@ export type SeriesResponses = {
 
 export type SeriesResponse = SeriesResponses[keyof SeriesResponses];
 
+export type NativeGroupsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-folded needle searched across every column the table shows.
+         */
+        q?: string | null;
+        /**
+         * Column to order by; defaults to the section's natural column.
+         */
+        sort_by?: string | null;
+        /**
+         * Order of the sorted column; defaults to ascending.
+         */
+        sort_direction?: SortDirection | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/groups';
+};
+
+export type NativeGroupsListResponses = {
+    /**
+     * OK
+     */
+    200: PageGroupSummary;
+};
+
+export type NativeGroupsListResponse = NativeGroupsListResponses[keyof NativeGroupsListResponses];
+
+export type NativeGroupsCreateData = {
+    body: CreateGroup;
+    path?: never;
+    query?: never;
+    url: '/api/v1/native/groups';
+};
+
+export type NativeGroupsCreateErrors = {
+    /**
+     * Conflict
+     */
+    409: unknown;
+};
+
+export type NativeGroupsCreateResponses = {
+    /**
+     * Created
+     */
+    201: GroupDetail;
+};
+
+export type NativeGroupsCreateResponse = NativeGroupsCreateResponses[keyof NativeGroupsCreateResponses];
+
+export type NativeGroupsFacetsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Column whose distinct values are counted; one of the section's allowlist.
+         */
+        column: string;
+        /**
+         * Case-folded needle searched across every column, as in the list route.
+         */
+        q?: string | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        /**
+         * Case-folded needle applied to the option values themselves.
+         */
+        search?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/groups/facets';
+};
+
+export type NativeGroupsFacetsResponses = {
+    /**
+     * OK
+     */
+    200: TableFacetPage;
+};
+
+export type NativeGroupsFacetsResponse = NativeGroupsFacetsResponses[keyof NativeGroupsFacetsResponses];
+
+export type NativeGroupsDeleteData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * Full account address, as a confirmation.
+         */
+        confirm: string;
+    };
+    url: '/api/v1/native/groups/{id}';
+};
+
+export type NativeGroupsDeleteErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+};
+
+export type NativeGroupsDeleteResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type NativeGroupsDeleteResponse = NativeGroupsDeleteResponses[keyof NativeGroupsDeleteResponses];
+
+export type NativeGroupsDetailsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/native/groups/{id}';
+};
+
+export type NativeGroupsDetailsErrors = {
+    /**
+     * Not Found
+     */
+    404: unknown;
+};
+
+export type NativeGroupsDetailsResponses = {
+    /**
+     * OK
+     */
+    200: GroupDetail;
+};
+
+export type NativeGroupsDetailsResponse = NativeGroupsDetailsResponses[keyof NativeGroupsDetailsResponses];
+
+export type NativeGroupsUpdateData = {
+    body: UpdateGroup;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/native/groups/{id}';
+};
+
+export type NativeGroupsUpdateErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+};
+
+export type NativeGroupsUpdateResponses = {
+    /**
+     * OK
+     */
+    200: GroupDetail;
+};
+
+export type NativeGroupsUpdateResponse = NativeGroupsUpdateResponses[keyof NativeGroupsUpdateResponses];
+
+export type NativeGroupsUpdateMemberData = {
+    body: UpdateGroupMember;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/native/groups/{id}/members';
+};
+
+export type NativeGroupsUpdateMemberErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+    /**
+     * Conflict
+     */
+    409: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type NativeGroupsUpdateMemberError = NativeGroupsUpdateMemberErrors[keyof NativeGroupsUpdateMemberErrors];
+
+export type NativeGroupsUpdateMemberResponses = {
+    /**
+     * Membership was read back
+     */
+    204: void;
+};
+
+export type NativeGroupsUpdateMemberResponse = NativeGroupsUpdateMemberResponses[keyof NativeGroupsUpdateMemberResponses];
+
+export type NativeOauthClientsListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-folded needle searched across every column the table shows.
+         */
+        q?: string | null;
+        /**
+         * Column to order by; defaults to the section's natural column.
+         */
+        sort_by?: string | null;
+        /**
+         * Order of the sorted column; defaults to ascending.
+         */
+        sort_direction?: SortDirection | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/oauth-clients';
+};
+
+export type NativeOauthClientsListResponses = {
+    /**
+     * OK
+     */
+    200: PageOAuthClientSummary;
+};
+
+export type NativeOauthClientsListResponse = NativeOauthClientsListResponses[keyof NativeOauthClientsListResponses];
+
+export type NativeOauthClientsFacetsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Column whose distinct values are counted; one of the section's allowlist.
+         */
+        column: string;
+        /**
+         * Case-folded needle searched across every column, as in the list route.
+         */
+        q?: string | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        /**
+         * Case-folded needle applied to the option values themselves.
+         */
+        search?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/oauth-clients/facets';
+};
+
+export type NativeOauthClientsFacetsResponses = {
+    /**
+     * OK
+     */
+    200: TableFacetPage;
+};
+
+export type NativeOauthClientsFacetsResponse = NativeOauthClientsFacetsResponses[keyof NativeOauthClientsFacetsResponses];
+
+export type NativeOauthClientsDetailsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/native/oauth-clients/{id}';
+};
+
+export type NativeOauthClientsDetailsErrors = {
+    /**
+     * Not Found
+     */
+    404: unknown;
+};
+
+export type NativeOauthClientsDetailsResponses = {
+    /**
+     * OK
+     */
+    200: OAuthClientDetail;
+};
+
+export type NativeOauthClientsDetailsResponse = NativeOauthClientsDetailsResponses[keyof NativeOauthClientsDetailsResponses];
+
+export type NativeResourcesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-folded needle searched across every column the table shows.
+         */
+        q?: string | null;
+        /**
+         * Column to order by; defaults to the section's natural column.
+         */
+        sort_by?: string | null;
+        /**
+         * Order of the sorted column; defaults to ascending.
+         */
+        sort_direction?: SortDirection | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/resources';
+};
+
+export type NativeResourcesListResponses = {
+    /**
+     * OK
+     */
+    200: PageResourceSummary;
+};
+
+export type NativeResourcesListResponse = NativeResourcesListResponses[keyof NativeResourcesListResponses];
+
+export type NativeResourcesCreateData = {
+    body: CreateResource;
+    path?: never;
+    query?: never;
+    url: '/api/v1/native/resources';
+};
+
+export type NativeResourcesCreateErrors = {
+    /**
+     * Conflict
+     */
+    409: unknown;
+};
+
+export type NativeResourcesCreateResponses = {
+    /**
+     * Created
+     */
+    201: ResourceDetail;
+};
+
+export type NativeResourcesCreateResponse = NativeResourcesCreateResponses[keyof NativeResourcesCreateResponses];
+
+export type NativeResourcesFacetsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Column whose distinct values are counted; one of the section's allowlist.
+         */
+        column: string;
+        /**
+         * Case-folded needle searched across every column, as in the list route.
+         */
+        q?: string | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        /**
+         * Case-folded needle applied to the option values themselves.
+         */
+        search?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/resources/facets';
+};
+
+export type NativeResourcesFacetsResponses = {
+    /**
+     * OK
+     */
+    200: TableFacetPage;
+};
+
+export type NativeResourcesFacetsResponse = NativeResourcesFacetsResponses[keyof NativeResourcesFacetsResponses];
+
+export type NativeResourcesDeleteData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * Full account address, as a confirmation.
+         */
+        confirm: string;
+    };
+    url: '/api/v1/native/resources/{id}';
+};
+
+export type NativeResourcesDeleteErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Not Found
+     */
+    404: unknown;
+};
+
+export type NativeResourcesDeleteResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type NativeResourcesDeleteResponse = NativeResourcesDeleteResponses[keyof NativeResourcesDeleteResponses];
+
+export type NativeResourcesDetailsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/native/resources/{id}';
+};
+
+export type NativeResourcesDetailsErrors = {
+    /**
+     * Not Found
+     */
+    404: unknown;
+};
+
+export type NativeResourcesDetailsResponses = {
+    /**
+     * OK
+     */
+    200: ResourceDetail;
+};
+
+export type NativeResourcesDetailsResponse = NativeResourcesDetailsResponses[keyof NativeResourcesDetailsResponses];
+
+export type NativeResourcesUpdateData = {
+    body: UpdateResource;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/native/resources/{id}';
+};
+
+export type NativeResourcesUpdateErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+};
+
+export type NativeResourcesUpdateResponses = {
+    /**
+     * OK
+     */
+    200: ResourceDetail;
+};
+
+export type NativeResourcesUpdateResponse = NativeResourcesUpdateResponses[keyof NativeResourcesUpdateResponses];
+
+export type NativeRolesListData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Case-folded needle searched across every column the table shows.
+         */
+        q?: string | null;
+        /**
+         * Column to order by; defaults to the section's natural column.
+         */
+        sort_by?: string | null;
+        /**
+         * Order of the sorted column; defaults to ascending.
+         */
+        sort_direction?: SortDirection | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/roles';
+};
+
+export type NativeRolesListResponses = {
+    /**
+     * OK
+     */
+    200: PageRoleSummary;
+};
+
+export type NativeRolesListResponse = NativeRolesListResponses[keyof NativeRolesListResponses];
+
+export type NativeRolesFacetsData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Column whose distinct values are counted; one of the section's allowlist.
+         */
+        column: string;
+        /**
+         * Case-folded needle searched across every column, as in the list route.
+         */
+        q?: string | null;
+        /**
+         * JSON object mapping a column to the string values kept for it.
+         */
+        filters?: string | null;
+        /**
+         * Case-folded needle applied to the option values themselves.
+         */
+        search?: string | null;
+        page?: number;
+        per_page?: number;
+    };
+    url: '/api/v1/native/roles/facets';
+};
+
+export type NativeRolesFacetsResponses = {
+    /**
+     * OK
+     */
+    200: TableFacetPage;
+};
+
+export type NativeRolesFacetsResponse = NativeRolesFacetsResponses[keyof NativeRolesFacetsResponses];
+
+export type NativeRolesDetailsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/native/roles/{id}';
+};
+
+export type NativeRolesDetailsErrors = {
+    /**
+     * Not Found
+     */
+    404: unknown;
+};
+
+export type NativeRolesDetailsResponses = {
+    /**
+     * OK
+     */
+    200: RoleDetail;
+};
+
+export type NativeRolesDetailsResponse = NativeRolesDetailsResponses[keyof NativeRolesDetailsResponses];
+
 export type QueueListData = {
     body?: never;
     path?: never;
@@ -3125,6 +4371,33 @@ export type UnblockIpResponses = {
 
 export type UnblockIpResponse = UnblockIpResponses[keyof UnblockIpResponses];
 
+export type ServerClusterData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/server/cluster';
+};
+
+export type ServerClusterErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type ServerClusterResponses = {
+    /**
+     * OK
+     */
+    200: ClusterView;
+};
+
+export type ServerClusterResponse = ServerClusterResponses[keyof ServerClusterResponses];
+
 export type RunServerDiagnosticData = {
     body: DiagnosticsRequest;
     path?: never;
@@ -3271,6 +4544,247 @@ export type SaveServerSettingsResponses = {
 };
 
 export type SaveServerSettingsResponse = SaveServerSettingsResponses[keyof SaveServerSettingsResponses];
+
+export type ServerTelemetryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/server/telemetry';
+};
+
+export type ServerTelemetryErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type ServerTelemetryResponses = {
+    /**
+     * OK
+     */
+    200: TelemetryView;
+};
+
+export type ServerTelemetryResponse = ServerTelemetryResponses[keyof ServerTelemetryResponses];
+
+export type CreateServerEventLevelData = {
+    body: EventTracingCreate;
+    path?: never;
+    query?: never;
+    url: '/api/v1/server/telemetry/event-levels';
+};
+
+export type CreateServerEventLevelErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Native rejection, duplicate event, or unconfirmed save/readback. A write may already be stored; re-read before retrying.
+     */
+    409: ErrorBody;
+    /**
+     * Internal or audit failure. A native write may already be stored; re-read before retrying.
+     */
+    500: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type CreateServerEventLevelError = CreateServerEventLevelErrors[keyof CreateServerEventLevelErrors];
+
+export type CreateServerEventLevelResponses = {
+    /**
+     * OK
+     */
+    200: TelemetrySaveResult;
+};
+
+export type CreateServerEventLevelResponse = CreateServerEventLevelResponses[keyof CreateServerEventLevelResponses];
+
+export type DeleteServerEventLevelData = {
+    body?: never;
+    path: {
+        /**
+         * Native event-level ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/server/telemetry/event-levels/{id}';
+};
+
+export type DeleteServerEventLevelErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Unknown event override
+     */
+    404: unknown;
+    /**
+     * Unconfirmed deletion. The override may already be gone; re-read before retrying.
+     */
+    409: ErrorBody;
+    /**
+     * Internal or audit failure. A native write may already be stored; re-read before retrying.
+     */
+    500: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type DeleteServerEventLevelError = DeleteServerEventLevelErrors[keyof DeleteServerEventLevelErrors];
+
+export type DeleteServerEventLevelResponses = {
+    /**
+     * OK
+     */
+    200: TelemetrySaveResult;
+};
+
+export type DeleteServerEventLevelResponse = DeleteServerEventLevelResponses[keyof DeleteServerEventLevelResponses];
+
+export type UpdateServerEventLevelData = {
+    body: EventTracingPatch;
+    path: {
+        /**
+         * Native event-level ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/server/telemetry/event-levels/{id}';
+};
+
+export type UpdateServerEventLevelErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Unknown event override
+     */
+    404: unknown;
+    /**
+     * Unconfirmed save or readback. A write may already be stored; re-read before retrying.
+     */
+    409: ErrorBody;
+    /**
+     * Internal or audit failure. A native write may already be stored; re-read before retrying.
+     */
+    500: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type UpdateServerEventLevelError = UpdateServerEventLevelErrors[keyof UpdateServerEventLevelErrors];
+
+export type UpdateServerEventLevelResponses = {
+    /**
+     * OK
+     */
+    200: TelemetrySaveResult;
+};
+
+export type UpdateServerEventLevelResponse = UpdateServerEventLevelResponses[keyof UpdateServerEventLevelResponses];
+
+export type UpdateServerTracerData = {
+    body: TracerPatch;
+    path: {
+        /**
+         * Native tracer ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/server/telemetry/tracers/{id}';
+};
+
+export type UpdateServerTracerErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Unknown tracer
+     */
+    404: unknown;
+    /**
+     * Unconfirmed save or readback. A write may already be stored; re-read before retrying.
+     */
+    409: ErrorBody;
+    /**
+     * Internal or audit failure. A native write may already be stored; re-read before retrying.
+     */
+    500: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type UpdateServerTracerError = UpdateServerTracerErrors[keyof UpdateServerTracerErrors];
+
+export type UpdateServerTracerResponses = {
+    /**
+     * OK
+     */
+    200: TelemetrySaveResult;
+};
+
+export type UpdateServerTracerResponse = UpdateServerTracerResponses[keyof UpdateServerTracerResponses];
+
+export type ServerTlsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/server/tls';
+};
+
+export type ServerTlsErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type ServerTlsResponses = {
+    /**
+     * OK
+     */
+    200: TlsView;
+};
+
+export type ServerTlsResponse = ServerTlsResponses[keyof ServerTlsResponses];
 
 export type SpamClassifierData = {
     body?: never;
@@ -3986,6 +5500,226 @@ export type PatchSpamTagResponses = {
 };
 
 export type PatchSpamTagResponse = PatchSpamTagResponses[keyof PatchSpamTagResponses];
+
+export type TasksListData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tasks';
+};
+
+export type TasksListErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type TasksListResponses = {
+    /**
+     * OK
+     */
+    200: TaskList;
+};
+
+export type TasksListResponse = TasksListResponses[keyof TasksListResponses];
+
+export type TasksIndexData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/tasks/index';
+};
+
+export type TasksIndexErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type TasksIndexResponses = {
+    /**
+     * OK
+     */
+    200: IndexQueueList;
+};
+
+export type TasksIndexResponse = TasksIndexResponses[keyof TasksIndexResponses];
+
+export type TasksReportsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Report source: `all` (default), `dmarc`, `tls` or `arf`.
+         */
+        source?: MailReportSource | null;
+    };
+    url: '/api/v1/tasks/reports';
+};
+
+export type TasksReportsErrors = {
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type TasksReportsResponses = {
+    /**
+     * OK
+     */
+    200: MailReportList;
+};
+
+export type TasksReportsResponse = TasksReportsResponses[keyof TasksReportsResponses];
+
+export type TasksReportDeleteData = {
+    body: ReportDeleteRequest;
+    path: {
+        /**
+         * Incoming DMARC or TLS report kind
+         */
+        kind: MailReportKind;
+        /**
+         * Native incoming report ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/reports/incoming/{kind}/{id}/delete';
+};
+
+export type TasksReportDeleteErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type TasksReportDeleteError = TasksReportDeleteErrors[keyof TasksReportDeleteErrors];
+
+export type TasksReportDeleteResponses = {
+    /**
+     * The exact incoming report was destroyed and its absence read back
+     */
+    204: void;
+};
+
+export type TasksReportDeleteResponse = TasksReportDeleteResponses[keyof TasksReportDeleteResponses];
+
+export type TasksReportRescheduleData = {
+    body: ReportRescheduleRequest;
+    path: {
+        /**
+         * Outgoing DMARC or TLS report kind
+         */
+        kind: MailReportKind;
+        /**
+         * Native outgoing report ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/reports/outgoing/{kind}/{id}/reschedule';
+};
+
+export type TasksReportRescheduleErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type TasksReportRescheduleError = TasksReportRescheduleErrors[keyof TasksReportRescheduleErrors];
+
+export type TasksReportRescheduleResponses = {
+    /**
+     * The new report delivery time was read back
+     */
+    204: void;
+};
+
+export type TasksReportRescheduleResponse = TasksReportRescheduleResponses[keyof TasksReportRescheduleResponses];
+
+export type TasksRescheduleData = {
+    body: TaskRescheduleRequest;
+    path: {
+        /**
+         * Native task ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/tasks/{id}/reschedule';
+};
+
+export type TasksRescheduleErrors = {
+    /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
+     * Conflict
+     */
+    409: ErrorBody;
+    /**
+     * Bad Gateway
+     */
+    502: unknown;
+};
+
+export type TasksRescheduleError = TasksRescheduleErrors[keyof TasksRescheduleErrors];
+
+export type TasksRescheduleResponses = {
+    /**
+     * OK
+     */
+    200: TaskView;
+};
+
+export type TasksRescheduleResponse = TasksRescheduleResponses[keyof TasksRescheduleResponses];
 
 export type TokenListData = {
     body?: never;

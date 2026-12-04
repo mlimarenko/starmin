@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useI18n } from '@/i18n/provider'
+import { adminPath } from '@/lib/admin-path'
 
 interface LoginSearch {
   error?: string
@@ -40,7 +41,7 @@ function LoginPage() {
     onSuccess: async () => {
       queryClient.clear()
       await router.invalidate()
-      window.location.assign('/mailboxes')
+      window.location.assign(adminPath('/mailboxes'))
     },
   })
 
@@ -48,7 +49,8 @@ function LoginPage() {
     ? (translateCode(search.error) ?? t('auth.ssoFailed', { code: search.error }))
     : null
 
-  const ssoHref = '/api/v1/auth/sso/start?return_to=%2Fmailboxes'
+  const target = search.return_to ?? adminPath('/mailboxes')
+  const ssoHref = adminPath(`/api/v1/auth/sso/start?return_to=${encodeURIComponent(target)}`)
 
   return (
     <SignInLayout title={t('auth.signInTitle')} description={t('auth.signInSubtitle')}>

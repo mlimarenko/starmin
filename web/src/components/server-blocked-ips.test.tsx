@@ -31,6 +31,10 @@ vi.mock('@/api/endpoints', () => ({
   listFacets: vi.fn(),
   queueFacets: vi.fn(),
   auditFacets: vi.fn(),
+  nativeGroupFacets: vi.fn(),
+  nativeResourceFacets: vi.fn(),
+  nativeRoleFacets: vi.fn(),
+  nativeOAuthClientFacets: vi.fn(),
 }))
 const entry = {
   id: 'fixture',

@@ -22,13 +22,13 @@ test('user listener excludes admin inventory and admin SPA assets', async ({ pag
   expect((await sdk.me({ client: session.client })).response?.status).toBe(200)
   const admin = await page.context().newPage()
   await admin.goto(`${nativeContext().origins.admin}/sign-in`)
-  const scripts = await admin
-    .locator('script[src]')
-    .evaluateAll((elements) =>
-      elements
-        .map((element) => element.getAttribute('src')!)
-        .filter((src) => src.startsWith('/assets/')),
-    )
+  const scripts = await admin.locator('script[src]').evaluateAll((elements) => {
+    const assets = new URL('assets/', document.baseURI)
+    return elements
+      .map((element) => new URL((element as HTMLScriptElement).src))
+      .filter((url) => url.origin === assets.origin && url.pathname.startsWith(assets.pathname))
+      .map((url) => url.pathname)
+  })
   expect(scripts.length).toBeGreaterThan(0)
   for (const path of scripts) {
     const result = await page.evaluate(async (path) => {

@@ -185,11 +185,7 @@ function MailboxesTable({
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-background [&_th]:bg-background">
             <TableRow>
-              <TableSelectionHead
-                selection={selection}
-                disabled={pending}
-                empty={!items.length}
-              />
+              <TableSelectionHead selection={selection} disabled={pending} empty={!items.length} />
               {controls.columns.map((column) => (
                 <TableColumnHead key={column.id} column={column} controls={controls} />
               ))}
@@ -237,13 +233,11 @@ function MailboxesTable({
                 <TableCell>
                   <QuotaBar used={account.used_bytes} quota={account.quota_bytes} />
                 </TableCell>
-                <TableCell className="hidden lg:table-cell">
+                <TableCell>
                   <AliasesCell account={account} />
                 </TableCell>
-                <TableCell className="hidden xl:table-cell">{account.domain}</TableCell>
-                <TableCell className="hidden lg:table-cell">
-                  {t(account.locked ? 'common.yes' : 'common.no')}
-                </TableCell>
+                <TableCell>{account.domain}</TableCell>
+                <TableCell>{t(account.locked ? 'common.yes' : 'common.no')}</TableCell>
                 {canManageMail ? (
                   <TableCell>
                     <Button variant="outline" size="sm" onClick={() => setCleanupTarget(account)}>
@@ -323,13 +317,12 @@ function MailboxesPage() {
         dataType: 'number',
         filterLabel: (value) => formatBytes(Number(value)),
       },
-      { id: 'aliases', header: t('mailboxes.aliases'), className: 'hidden lg:table-cell' },
-      { id: 'domain', header: t('mailboxes.domain'), className: 'hidden xl:table-cell' },
+      { id: 'aliases', header: t('mailboxes.aliases') },
+      { id: 'domain', header: t('mailboxes.domain') },
       {
         id: 'locked',
         header: t('mailboxes.locked'),
         dataType: 'boolean',
-        className: 'hidden lg:table-cell',
       },
     ],
     search,

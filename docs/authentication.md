@@ -9,10 +9,13 @@ directory management, administrative policies, audit browsing, queue or operator
 Personal handlers receive no service credential or impersonation client.
 
 The personal SPA uses `/sign-in`, leaving native Stalwart's `/login` and `/auth/` paths to
-Stalwart. Both surfaces use `/api/v1/` on their own origins. Personal writes require the
-same origin and their own CSRF header; configured Host/Origin checks do not trust forwarded
-host headers. See [personal webmail](webmail.md) for native OAuth prerequisites and release
-gates. The operator role matrix below belongs only to the administrative listener.
+Stalwart. On a shared HTTPS origin, route `/starmin` and `/starmin/…` to the admin listener
+with `server.admin_base_path = "/starmin"`, and route the personal SPA and `/api/v1/` to the
+personal listener. Apply the admin network policy before routing that prefix. Paths do not
+isolate trusted scripts on the same origin. Do not serve third-party applications or active
+content from messages on that origin. Authenticated requests still use distinct host-bound
+cookies, session records and CSRF values. Host/Origin checks do not trust forwarded host
+headers. See [personal webmail](webmail.md) for native OAuth and acceptance requirements.
 
 ## Operator identities
 
@@ -91,7 +94,7 @@ No panel role changes a Stalwart service-account grant.
 | PUT `/spam/settings`; POST `/spam/rules`, `/spam/tags`, `/spam/dnsbl/servers`, `/spam/file-extensions` | `ManageSpam`; browser writes require CSRF; all writes are audited |
 | PATCH and DELETE `/spam/rules/{id}`, `/spam/tags/{id}`, `/spam/dnsbl/servers/{id}`, `/spam/file-extensions/{id}` | `ManageSpam`; browser writes require CSRF; all writes are audited |
 | PATCH `/spam/dnsbl/settings`, `/spam/classifier`, `/spam/pyzor` | `ManageSpam`; browser writes require CSRF; all writes are audited |
-| GET `/server/settings`, `/server/logs`, `/server/blocked-ips` | `ViewServer`; admin only, audited |
+| GET `/server/settings`, `/server/logs`, `/server/cluster`, `/server/blocked-ips` | `ViewServer`; admin only, audited |
 | POST `/server/blocked-ips/{id}/unblock` | `ManageServer` and `RunServerActions`; admin only, exact address confirmation, CSRF and audit |
 | PATCH `/server/settings` | `ManageServer`; admin only, one singleton, CSRF and audit |
 | POST `/server/actions` | `RunServerActions`; admin only, explicit confirmation, CSRF and audit |
@@ -124,6 +127,8 @@ inspect the registry and runtime enforcement before retrying; an absent registry
 does not confirm that enforcement reloaded.
 The Stalwart service identity needs `sysBlockedIpQuery`, `sysBlockedIpGet`,
 `sysBlockedIpDestroy` and `actionReloadBlockedIps` for these operations.
+It needs `sysClusterNodeGet` for the recorded cluster-node lease inventory; that read
+does not query live nodes or probe peer reachability.
 
 `server-admin` does not manage mailboxes, lists, queue or mailbox delivery rules and cannot
 read mail or administer appearance/users or native server settings. Native server settings

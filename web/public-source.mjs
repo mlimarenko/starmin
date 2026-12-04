@@ -5,15 +5,39 @@ import { fileURLToPath } from 'node:url'
 
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)))
 const gitConfig = ['-c', `safe.directory=${root}`]
+const uiRegistryHost = 'gitlab.piping.space'
+const uiRegistry = `https://${uiRegistryHost}/api/v4/projects/76/packages/npm/`
+const uiScope = '@piping-space'
 const rules = [
   /https?:\/\/[^\s/"']+\.(?:space|internal|local)(?:[/:]|$)/i,
   /\b(?!(?:SHA|RFC|RUSTSEC|CVE|ISO|PKCS)-)[A-Z]{2,8}-[1-9][0-9]+\b/,
   /\b(?:10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+|172\.(?:1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+)\b/,
 ]
 
+function publishedUiArchive(text, label) {
+  if (label !== 'web/package-lock.json') return null
+  const { packages } = JSON.parse(text)
+  const name = `${uiScope}/ui`
+  const pin = packages?.['']?.dependencies?.[name]
+  const dependency = packages?.[`node_modules/${name}`]
+  if (!/^\d+\.\d+\.\d+$/.test(pin ?? '') || dependency?.version !== pin) return null
+
+  const archive = `${uiRegistry}${name}/-/${name}-${pin}.tgz`
+  return dependency.resolved === archive ? archive : null
+}
+
 function violations(text, label) {
+  if (label === 'web/.npmrc') {
+    return text.trim() === `${uiScope}:registry=${uiRegistry}` ? [] : [`${label}:1`]
+  }
+
   const failures = []
+  let publicArchive = publishedUiArchive(text, label)
   for (const [line, value] of text.split('\n').entries()) {
+    if (publicArchive && value.trim() === `"resolved": ${JSON.stringify(publicArchive)},`) {
+      publicArchive = null
+      continue
+    }
     if (rules.some((rule) => rule.test(value))) failures.push(`${label}:${line + 1}`)
   }
   return failures

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LANGUAGE_STORAGE_KEY, detectLanguage } from '@/i18n'
+import { LANGUAGE_STORAGE_KEY, USER_LANGUAGE_STORAGE_KEY, detectLanguage } from '@/i18n'
 import { I18nProvider } from '@/i18n/provider'
 
 import { USER_PREFERENCES_KEY, useUserPreferences } from './preferences-api'
@@ -42,7 +42,7 @@ async function mount(client: QueryClient) {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <I18nProvider>
+        <I18nProvider storageKey={USER_LANGUAGE_STORAGE_KEY}>
           <UserPresentation>
             <PageSize />
           </UserPresentation>
@@ -58,7 +58,7 @@ beforeEach(() => {
   sdk.userPreferencesPut.mockReset()
   theme.setTheme.mockReset()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
-  localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en')
+  localStorage.setItem(USER_LANGUAGE_STORAGE_KEY, 'en')
 })
 
 afterEach(() => {
@@ -107,7 +107,8 @@ describe('UserPresentation', () => {
     }
   })
 
-  it('a stored auto language follows the browser and drops the explicit device cache', async () => {
+  it('clears only the webmail language when the account follows the browser', async () => {
+    localStorage.setItem(USER_LANGUAGE_STORAGE_KEY, 'ru')
     localStorage.setItem(LANGUAGE_STORAGE_KEY, 'ru')
     sdk.userPreferencesGet.mockResolvedValue(
       ok({
@@ -124,7 +125,8 @@ describe('UserPresentation', () => {
       await vi.waitFor(() => expect(pageSize(container)).toBe('25'), WAIT)
       const detected = detectLanguage(navigator.language)
       await vi.waitFor(() => expect(document.documentElement.lang).toBe(detected), WAIT)
-      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBeNull()
+      expect(localStorage.getItem(USER_LANGUAGE_STORAGE_KEY)).toBeNull()
+      expect(localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('ru')
     } finally {
       await act(async () => root.unmount())
     }

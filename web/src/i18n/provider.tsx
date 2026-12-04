@@ -30,16 +30,22 @@ function detectedLanguage(): Language {
   return detectLanguage(typeof navigator === 'undefined' ? undefined : navigator.language)
 }
 
-function storedLanguage(): Language {
+function storedLanguage(storageKey: string): Language {
   if (typeof localStorage !== 'undefined') {
-    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY)
+    const stored = localStorage.getItem(storageKey)
     if (stored === 'en' || stored === 'ru') return stored
   }
   return detectedLanguage()
 }
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Language>(storedLanguage)
+export function I18nProvider({
+  children,
+  storageKey = LANGUAGE_STORAGE_KEY,
+}: {
+  children: ReactNode
+  storageKey?: string
+}) {
+  const [lang, setLangState] = useState<Language>(() => storedLanguage(storageKey))
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -47,15 +53,18 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   // Only an explicit choice is remembered; `clearLang` restores browser detection, so a
   // device cannot keep a stale language after the account switches back to `auto`.
-  const setLang = useCallback((next: Language) => {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(LANGUAGE_STORAGE_KEY, next)
-    setLangState(next)
-  }, [])
+  const setLang = useCallback(
+    (next: Language) => {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(storageKey, next)
+      setLangState(next)
+    },
+    [storageKey],
+  )
 
   const clearLang = useCallback(() => {
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(LANGUAGE_STORAGE_KEY)
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(storageKey)
     setLangState(detectedLanguage())
-  }, [])
+  }, [storageKey])
 
   const value = useMemo<I18nValue>(
     () => ({

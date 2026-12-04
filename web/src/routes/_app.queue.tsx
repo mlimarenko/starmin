@@ -44,13 +44,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import {
-  Table,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Table, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useI18n } from '@/i18n/provider'
 import { formatBytes, formatDateTime } from '@/lib/format'
 import { tableSearch, tableSelectionScope } from '@/lib/search-params'
@@ -114,13 +108,12 @@ function QueuePage() {
     'queue',
     [
       { id: 'sender', header: t('queue.sender') },
-      { id: 'recipients', header: t('queue.recipients'), className: 'hidden md:table-cell' },
+      { id: 'recipients', header: t('queue.recipients') },
       {
         id: 'created_at',
         header: t('queue.created'),
         dataType: 'date',
         filterLabel: formatDateTime,
-        className: 'hidden lg:table-cell',
       },
       {
         id: 'size',
@@ -229,19 +222,15 @@ function QueuePage() {
                     {item.sender}
                   </button>
                 </TableCell>
-                <TableCell className="hidden max-w-64 md:table-cell">
+                <TableCell className="max-w-64 truncate">
                   <span className="truncate">
                     {item.recipients.join(', ')}
                     {item.recipients.length > 1 ? (
-                      <span className="ml-1 text-muted-foreground">
-                        ({item.recipients.length})
-                      </span>
+                      <span className="ml-1 text-muted-foreground">({item.recipients.length})</span>
                     ) : null}
                   </span>
                 </TableCell>
-                <TableCell className="hidden lg:table-cell">
-                  {formatDateTime(item.created_at)}
-                </TableCell>
+                <TableCell>{formatDateTime(item.created_at)}</TableCell>
                 <TableCell className="tabular-nums">{formatBytes(item.size)}</TableCell>
                 <TableCell>
                   <QueueStatusBadge status={item.status} />

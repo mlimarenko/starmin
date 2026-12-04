@@ -8,9 +8,12 @@ use utoipa::ToSchema;
 use crate::error::{AppError, AppResult};
 
 pub(crate) mod blocked_ips;
+pub(crate) mod cluster;
 mod log_details;
 pub(crate) mod operations;
 pub(crate) mod smtp;
+pub(crate) mod telemetry;
+pub(crate) mod tls;
 use smtp::{
     SmtpDataChanges, SmtpDataSettings, SmtpRcptChanges, SmtpRcptSettings, SmtpSessionChanges,
     SmtpSessionSettings, SystemChanges, SystemSettings,
@@ -333,6 +336,14 @@ pub(crate) struct SaveResult {
     pub(crate) saved: bool,
     pub(crate) settings: SettingsSection,
     pub(crate) activation: Activation,
+}
+
+/// A native write may have succeeded even when the response or readback failed.
+pub(crate) fn save_unknown() -> AppError {
+    AppError::conflict(
+        "server.save_unknown",
+        "The write may have been saved; read settings before retrying. Activation is unknown",
+    )
 }
 
 #[cfg(test)]

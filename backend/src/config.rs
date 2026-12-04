@@ -47,6 +47,55 @@ impl Default for RulesSettings {
 pub(crate) struct ServerSettings {
     pub(crate) admin: SurfaceSettings,
     pub(crate) user: SurfaceSettings,
+    #[serde(default)]
+    pub(crate) admin_base_path: AdminBasePath,
+}
+
+const SHARED_ORIGIN_ADMIN_PATH: &str = "/starmin";
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub(crate) struct AdminBasePath(String);
+
+impl Default for AdminBasePath {
+    fn default() -> Self {
+        Self("/".into())
+    }
+}
+
+impl TryFrom<String> for AdminBasePath {
+    type Error = &'static str;
+
+    fn try_from(path: String) -> Result<Self, Self::Error> {
+        if path == "/"
+            || (path.len() <= 128
+                && path.strip_prefix('/').is_some_and(|suffix| {
+                    suffix.split('/').all(|segment| {
+                        segment
+                            .as_bytes()
+                            .first()
+                            .is_some_and(u8::is_ascii_alphanumeric)
+                            && segment.bytes().all(|byte| {
+                                byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_')
+                            })
+                    })
+                }))
+        {
+            Ok(Self(path))
+        } else {
+            Err("server.admin_base_path must be / or an absolute path without a trailing slash")
+        }
+    }
+}
+
+impl AdminBasePath {
+    pub(crate) fn prefix(&self) -> &str {
+        self.0.trim_end_matches('/')
+    }
+
+    pub(crate) fn path(&self, route: &str) -> String {
+        format!("{}{route}", self.prefix())
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -269,10 +318,13 @@ impl Settings {
                 "admin and user binds must differ".into(),
             ));
         }
-        if settings.server.admin.public_origin == settings.server.user.public_origin {
-            return Err(config::ConfigError::Message(
-                "admin and user origins must differ".into(),
-            ));
+        if settings.server.admin.public_origin.origin()
+            == settings.server.user.public_origin.origin()
+            && settings.server.admin_base_path.prefix() != SHARED_ORIGIN_ADMIN_PATH
+        {
+            return Err(config::ConfigError::Message(format!(
+                "a shared origin requires server.admin_base_path = {SHARED_ORIGIN_ADMIN_PATH}"
+            )));
         }
         if settings
             .server
@@ -370,6 +422,61 @@ mod tests {
         // Absent credentials: the source is scraped unauthenticated and reported unavailable.
         assert!(s.stalwart.metrics.username.is_none());
         assert!(s.stalwart.metrics.password_file.is_none());
+    }
+
+    #[test]
+    fn admin_mount_parses_from_the_environment_without_changing_user_urls() {
+        let key = "STARMIN__SERVER__ADMIN_BASE_PATH";
+        assert_eq!(defaults().server.admin_base_path.path("/login"), "/login");
+        let settings = from_env([env(key, "/tools/admin")]);
+        assert_eq!(
+            settings.server.admin_base_path.path("/login"),
+            "/tools/admin/login"
+        );
+        assert_eq!(settings.server.user.public_origin.path(), "/");
+        let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("config/default.toml");
+        for invalid in [
+            "admin",
+            "/admin/",
+            "//example.org",
+            "/../admin",
+            "/admin%2fother",
+            "/admin?x=y",
+            "/{*any}",
+        ] {
+            assert!(
+                Settings::from_sources(Some(config.clone()), [env(key, invalid)]).is_err(),
+                "{invalid}"
+            );
+        }
+    }
+
+    #[test]
+    fn shared_origin_reserves_distinct_paths_for_admin_and_personal_routes() {
+        let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("config/default.toml");
+        for (prefix, allowed) in [
+            ("/starmin", true),
+            ("/", false),
+            ("/api", false),
+            ("/mail", false),
+            ("/auth", false),
+        ] {
+            let result = Settings::from_sources(
+                Some(config.clone()),
+                [
+                    env(
+                        "STARMIN__SERVER__ADMIN__PUBLIC_ORIGIN",
+                        "https://mail.example.com",
+                    ),
+                    env(
+                        "STARMIN__SERVER__USER__PUBLIC_ORIGIN",
+                        "https://mail.example.com",
+                    ),
+                    env("STARMIN__SERVER__ADMIN_BASE_PATH", prefix),
+                ],
+            );
+            assert_eq!(result.is_ok(), allowed, "{prefix}");
+        }
     }
 
     #[test]

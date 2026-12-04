@@ -31,7 +31,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@piping-space/ui'
 import { useI18n } from '@/i18n/provider'
 import { formatAddressList, formatBytes, formatDateTime } from '@/lib/format'
 import { cn } from 'cn'

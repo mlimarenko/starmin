@@ -5,6 +5,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { createRoot } from 'react-dom/client'
 
 import { I18nProvider } from '@/i18n/provider'
+import { adminPath } from '@/lib/admin-path'
 
 import { routeTree } from './routeTree.gen'
 import './styles/globals.css'
@@ -17,6 +18,7 @@ const queryClient = new QueryClient({
 
 const router = createRouter({
   routeTree,
+  basepath: adminPath('/'),
   context: { queryClient },
   defaultPreload: 'intent',
 })

@@ -92,8 +92,8 @@ function keydown(element: Element, key: string) {
 }
 
 function buttonByText(scope: ParentNode, text: string) {
-  return Array.from(scope.querySelectorAll('button')).find((button) =>
-    button.textContent?.includes(text),
+  return Array.from(scope.querySelectorAll('button')).find(
+    (button) => button.getAttribute('aria-label') === text || button.textContent?.includes(text),
   )
 }
 
@@ -431,7 +431,7 @@ describe('ContactsPage', () => {
       await settle()
       // The optional autocomplete failure never blanks the actual contact list.
       expect(container.textContent).toContain('Jane Doe')
-      expect(container.textContent).toContain(en('contacts.total', { count: 1 }))
+      expect(container.textContent).toContain(en('common.total', { count: 1 }))
       // Its message and recovery live inside the search picker, not the page.
       const picker = search.closest('div.relative')!
       expect(picker.querySelector('[role="alert"]')?.textContent).toContain(
@@ -588,11 +588,11 @@ describe('ContactsPage', () => {
     const { container, root } = await mount()
     try {
       expect(container.textContent).not.toContain(en('contacts.empty'))
-      expect(container.textContent).not.toContain(en('contacts.total', { count: 0 }))
+      expect(container.textContent).not.toContain(en('common.total', { count: 0 }))
       await act(async () => complete({ items: [], total: 0, position: 0, next_position: null }))
       await settle()
       expect(container.textContent).toContain(en('contacts.empty'))
-      expect(container.textContent).toContain(en('contacts.total', { count: 0 }))
+      expect(container.textContent).toContain(en('common.total', { count: 0 }))
     } finally {
       await act(async () => root.unmount())
     }
@@ -624,7 +624,7 @@ describe('ContactsPage', () => {
     try {
       expect(container.querySelector('[role="alert"]')).not.toBeNull()
       expect(container.textContent).not.toContain(en('contacts.empty'))
-      expect(container.textContent).not.toContain(en('contacts.total', { count: 0 }))
+      expect(container.textContent).not.toContain(en('common.total', { count: 0 }))
     } finally {
       await act(async () => root.unmount())
     }
@@ -634,7 +634,7 @@ describe('ContactsPage', () => {
     const { container, root } = await mount()
     try {
       expect(container.textContent).toContain(en('contacts.empty'))
-      expect(container.textContent).toContain(en('contacts.total', { count: 0 }))
+      expect(container.textContent).toContain(en('common.total', { count: 0 }))
       api.listContacts.mockRejectedValue({ code: 'stalwart.unavailable', message: 'Unavailable' })
       await act(async () => {
         await client.invalidateQueries({ queryKey: ['mail-user', 'contacts'] })
@@ -642,7 +642,7 @@ describe('ContactsPage', () => {
       await settle()
       expect(container.querySelector('[role="alert"]')).not.toBeNull()
       expect(container.textContent).not.toContain(en('contacts.empty'))
-      expect(container.textContent).not.toContain(en('contacts.total', { count: 0 }))
+      expect(container.textContent).not.toContain(en('common.total', { count: 0 }))
     } finally {
       await act(async () => root.unmount())
     }
@@ -838,8 +838,7 @@ describe('ContactsPage', () => {
       )
       expect(container.textContent).toContain('Jane Doe')
       expect(container.textContent).toContain('jane@example.org')
-      // contacts.total uses the catalogue's {{count}} parameter.
-      expect(container.textContent).toContain(en('contacts.total', { count: 1 }))
+      expect(container.textContent).toContain(en('common.total', { count: 1 }))
       expect(
         container.querySelector(`[aria-label="${en('contacts.editLabel', { name: 'Jane Doe' })}"]`),
       ).not.toBeNull()

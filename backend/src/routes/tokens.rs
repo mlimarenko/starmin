@@ -114,14 +114,15 @@ async fn token_list(
 ) -> AppResult<Json<TokenList>> {
     cookie_only(&op)?;
     let api_url = format!(
-        "{}/api/v1",
+        "{}{}",
         state
             .settings
             .server
             .admin
             .public_origin
             .as_str()
-            .trim_end_matches('/')
+            .trim_end_matches('/'),
+        state.settings.server.admin_base_path.path("/api/v1"),
     );
     let rows: Vec<TokenRow> = sqlx::query_as("SELECT id, name, capabilities, created_at, expires_at, revoked_at FROM api_tokens WHERE owner_id = $1 ORDER BY id DESC")
         .bind(op.user_id).fetch_all(&state.db).await?;
@@ -1204,6 +1205,14 @@ mod tests {
                 .unwrap()
                 .into();
         mutable.stalwart = crate::stalwart::Stalwart::new(&mutable.settings.stalwart).unwrap();
+        mutable.metrics = Arc::new(
+            crate::metrics::Metrics::new(
+                &mutable.settings.stalwart.metrics,
+                &mutable.settings.stalwart,
+                mutable.stalwart.clone(),
+            )
+            .unwrap(),
+        );
         state
     }
 
@@ -1215,6 +1224,396 @@ mod tests {
             .unwrap();
         assert_eq!(result["list"].as_array().unwrap().len(), 1);
         result["list"][0].clone()
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    async fn native_domain_writes_are_audited_and_read_back() {
+        let name = "fixture-domain.example.com";
+        let state = native_server_state().await;
+        let (_, cookie, csrf) = owner(&state, "native-domain-admin", Role::Admin).await;
+        let (_, denied_cookie, denied_csrf) =
+            owner(&state, "native-domain-denied", Role::Operator).await;
+        let headers = [
+            ("cookie", cookie.as_str()),
+            ("x-csrf-token", csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let denied_headers = [
+            ("cookie", denied_cookie.as_str()),
+            ("x-csrf-token", denied_csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let path = "/api/v1/admin/domains";
+        let request = json!({"name":name,"description":"Fixture"});
+        assert_eq!(
+            wire(&state, Method::GET, path, &denied_headers, json!(null))
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            wire(&state, Method::POST, path, &denied_headers, request.clone())
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+
+        let (status, created) = wire(&state, Method::POST, path, &headers, request).await;
+        assert_eq!(
+            status,
+            StatusCode::CREATED,
+            "domain creation: {}",
+            created["code"]
+        );
+        assert_eq!(created["name"], name);
+        assert_eq!(created["enabled"], false);
+        assert_eq!(created["dkim"]["mode"], "manual");
+        let id = created["id"].as_str().unwrap();
+        let target = format!("{path}/{id}");
+        let zone_path = format!("{target}/dns-zone");
+        assert_eq!(
+            wire(
+                &state,
+                Method::GET,
+                &zone_path,
+                &denied_headers,
+                json!(null)
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+        let (status, zone) = wire(&state, Method::GET, &zone_path, &headers, json!(null)).await;
+        assert_eq!(status, StatusCode::OK, "DNS zone: {}", zone["code"]);
+        assert_eq!(zone["name"], name);
+        assert!(
+            zone["zone_file"]
+                .as_str()
+                .is_some_and(|text| text.contains(name) && text.contains("v=spf1"))
+        );
+        let audited_zone: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM audit_log WHERE actor='native-domain-admin' AND action='domains.dns_zone.read' AND outcome='ok')",
+        )
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert!(audited_zone);
+        let patch = json!({"name":name,"enable":true,"description":"Updated"});
+        assert_eq!(
+            wire(
+                &state,
+                Method::PATCH,
+                &target,
+                &[
+                    ("cookie", cookie.as_str()),
+                    ("content-type", "application/json")
+                ],
+                patch.clone(),
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            wire(
+                &state,
+                Method::PATCH,
+                &target,
+                &denied_headers,
+                patch.clone()
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            wire(
+                &state,
+                Method::PATCH,
+                &target,
+                &headers,
+                json!({"name":"other.example.com","enable":true})
+            )
+            .await
+            .0,
+            StatusCode::CONFLICT
+        );
+        let (status, edited) = wire(&state, Method::PATCH, &target, &headers, patch).await;
+        assert_eq!(status, StatusCode::OK, "domain update: {}", edited["code"]);
+        assert_eq!(edited["description"], "Updated");
+        assert_eq!(edited["enabled"], true);
+        let after = state
+            .stalwart
+            .manage(
+                "x:Domain/get",
+                json!({"ids":[id],"properties":["dkimManagement","certificateManagement","dnsManagement"]}),
+            )
+            .await
+            .unwrap();
+        for property in ["dkimManagement", "certificateManagement", "dnsManagement"] {
+            assert_eq!(after["list"][0][property]["@type"], "Manual");
+        }
+        let (status, inventory) = wire(&state, Method::GET, path, &headers, json!(null)).await;
+        assert_eq!(status, StatusCode::OK, "inventory: {}", inventory["code"]);
+        assert!(
+            inventory["domains"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["id"] == id
+                    && row["enabled"] == true
+                    && row["dkim"]["mode"] == "manual")
+        );
+        let audited: i64 = sqlx::query_scalar("SELECT count(*) FROM audit_log WHERE actor='native-domain-admin' AND action IN ('domains.create','domains.update') AND outcome='ok'").fetch_one(&state.db).await.unwrap();
+        assert_eq!(audited, 2);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    async fn native_dkim_size_changes_only_the_selected_policy() {
+        let name = "fixture-dkim.example.com";
+        let state = native_server_state().await;
+        let (_, cookie, csrf) = owner(&state, "native-dkim-admin", Role::Admin).await;
+        let (_, denied_cookie, denied_csrf) =
+            owner(&state, "native-dkim-denied", Role::Operator).await;
+        let headers = [
+            ("cookie", cookie.as_str()),
+            ("x-csrf-token", csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let denied_headers = [
+            ("cookie", denied_cookie.as_str()),
+            ("x-csrf-token", denied_csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let created = state
+            .stalwart
+            .manage_set(
+                "Domain",
+                json!({"create":{"fixture":{
+                    "name":name, "enable":false,
+                    "dkimManagement":{
+                        "@type":"Automatic", "rsaKeySize":"rsa2048",
+                        "algorithms":{"Dkim1RsaSha256":true}
+                    },
+                    "dnsManagement":{"@type":"Manual"},
+                    "certificateManagement":{"@type":"Manual"}
+                }}}),
+            )
+            .await
+            .unwrap();
+        let id = created["created"]["fixture"]["id"].as_str().unwrap();
+        let path = format!("/api/v1/admin/domains/{id}");
+        let read = json!({"ids":[id],"properties":[
+            "name","enable","dkimManagement","dnsManagement","certificateManagement"
+        ]});
+        let mut expected = state
+            .stalwart
+            .manage("x:Domain/get", read.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            expected["list"][0]["dkimManagement"]["rsaKeySize"],
+            "rsa2048"
+        );
+        let change = json!({"name":name,"dkim_rsa_size":{"expected":"rsa2048","size":"rsa3072"}});
+        assert_eq!(
+            wire(
+                &state,
+                Method::PATCH,
+                &path,
+                &denied_headers,
+                change.clone()
+            )
+            .await
+            .0,
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            wire(
+                &state,
+                Method::PATCH,
+                &path,
+                &headers,
+                json!({"name":name,"dkim_rsa_size":{"expected":"rsa4096","size":"rsa3072"}}),
+            )
+            .await
+            .0,
+            StatusCode::CONFLICT
+        );
+        let after_denials = state
+            .stalwart
+            .manage("x:Domain/get", read.clone())
+            .await
+            .unwrap();
+        assert_eq!(after_denials["list"], expected["list"]);
+
+        let (status, data) = wire(&state, Method::PATCH, &path, &headers, change).await;
+        assert_eq!(status, StatusCode::OK, "DKIM size change: {}", data["code"]);
+        assert_eq!(
+            data["dkim"],
+            json!({"mode":"automatic","rsa_key_size":"rsa3072"})
+        );
+        expected["list"][0]["dkimManagement"]["rsaKeySize"] = json!("rsa3072");
+        let after = state.stalwart.manage("x:Domain/get", read).await.unwrap();
+        assert_eq!(after["list"], expected["list"]);
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_log WHERE actor='native-dkim-admin' AND action='domains.update' \
+             AND outcome='ok' AND details->'dkim_rsa_size'->>'size'='rsa3072'",
+        )
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert_eq!(audited, 1);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    async fn native_directory_groups_and_resources_use_the_scoped_routes() {
+        let state = native_server_state().await;
+        let (_, cookie, csrf) = owner(&state, "native-directory-admin", Role::Admin).await;
+        let (_, readonly_cookie, readonly_csrf) =
+            owner(&state, "native-directory-reader", Role::MailSupport).await;
+        let headers = [
+            ("cookie", cookie.as_str()),
+            ("x-csrf-token", csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let readonly_headers = [
+            ("cookie", readonly_cookie.as_str()),
+            ("x-csrf-token", readonly_csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let domain = "directory-fixture.example.org";
+        assert_eq!(
+            wire(
+                &state,
+                Method::POST,
+                "/api/v1/admin/domains",
+                &headers,
+                json!({"name": domain}),
+            )
+            .await
+            .0,
+            StatusCode::CREATED
+        );
+        for (collection, create_fields, kind) in [
+            (
+                "groups",
+                json!({"email": format!("group@{domain}")}),
+                "Group",
+            ),
+            (
+                "resources",
+                json!({"email": format!("resource@{domain}"), "kind":"equipment", "capacity":3,
+                    "location":"Lab", "booking":"automatic"}),
+                "Resource",
+            ),
+        ] {
+            let list = format!("/api/v1/native/{collection}");
+            assert_eq!(
+                wire(
+                    &state,
+                    Method::POST,
+                    &list,
+                    &readonly_headers,
+                    create_fields.clone()
+                )
+                .await
+                .0,
+                StatusCode::FORBIDDEN,
+            );
+            let (status, created) =
+                wire(&state, Method::POST, &list, &headers, create_fields.clone()).await;
+            assert_eq!(
+                status,
+                StatusCode::CREATED,
+                "{kind} creation: {}",
+                created["code"]
+            );
+            let id = created["id"].as_str().unwrap();
+            let detail = format!("{list}/{id}");
+            assert_eq!(created["email"], create_fields["email"]);
+            let (listed, rows) =
+                wire(&state, Method::GET, &list, &readonly_headers, json!(null)).await;
+            assert_eq!(listed, StatusCode::OK, "{kind} list: {}", rows["code"]);
+            assert!(
+                rows["items"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|row| row["id"] == id)
+            );
+            let get =
+                json!({"ids":[id],"properties":["@type","emailAddress","description","booking"]});
+            let before = state
+                .stalwart
+                .manage("x:Account/get", get.clone())
+                .await
+                .unwrap();
+            let before = &before["list"][0];
+            assert_eq!(before["@type"], kind);
+            let (updated, record) = wire(
+                &state,
+                Method::PATCH,
+                &detail,
+                &headers,
+                json!({"description": "Updated fixture"}),
+            )
+            .await;
+            assert_eq!(updated, StatusCode::OK, "{kind} update: {}", record["code"]);
+            assert_eq!(record["description"], "Updated fixture");
+            let after = state.stalwart.manage("x:Account/get", get).await.unwrap();
+            let after = &after["list"][0];
+            assert_eq!(after["id"], id);
+            assert_eq!(after["emailAddress"], before["emailAddress"]);
+            assert_eq!(after["booking"], before["booking"]);
+            assert_eq!(after["description"], "Updated fixture");
+            let wrong = format!("{detail}?confirm=other%40{domain}");
+            assert_eq!(
+                wire(&state, Method::DELETE, &wrong, &headers, json!(null))
+                    .await
+                    .0,
+                StatusCode::BAD_REQUEST,
+            );
+            let target = format!(
+                "{detail}?confirm={}",
+                create_fields["email"].as_str().unwrap()
+            );
+            assert_eq!(
+                wire(
+                    &state,
+                    Method::DELETE,
+                    &target,
+                    &readonly_headers,
+                    json!(null)
+                )
+                .await
+                .0,
+                StatusCode::FORBIDDEN,
+            );
+            assert_eq!(
+                wire(&state, Method::DELETE, &target, &headers, json!(null))
+                    .await
+                    .0,
+                StatusCode::NO_CONTENT
+            );
+            assert_eq!(
+                wire(&state, Method::GET, &detail, &headers, json!(null))
+                    .await
+                    .0,
+                StatusCode::NOT_FOUND
+            );
+        }
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(DISTINCT action) FROM audit_log \
+             WHERE actor='native-directory-admin' AND action LIKE 'native_directory.%' AND outcome='ok'",
+        )
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert_eq!(audited, 6);
     }
 
     #[tokio::test]
@@ -1300,6 +1699,538 @@ mod tests {
             failures.is_empty(),
             "native regression failed; baseline restored: {failures:?}"
         );
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One native route check keeps readback, restore, role denial and audit together."
+    )]
+    async fn native_telemetry_readback_operation_and_role_denial() {
+        let state = native_server_state().await;
+        let (_, cookie, csrf) = owner(&state, "native-telemetry-admin", Role::Admin).await;
+        let headers = [
+            ("cookie", cookie.as_str()),
+            ("x-csrf-token", csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let (status, view) = wire(
+            &state,
+            Method::GET,
+            "/api/v1/server/telemetry",
+            &headers,
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let tracer = view["tracers"]
+            .as_array()
+            .and_then(|tracers| tracers.first())
+            .expect("native telemetry has at least one tracer")
+            .clone();
+        let id = tracer["id"].as_str().unwrap().to_owned();
+        let baseline_level = tracer["level"].as_str().unwrap().to_owned();
+        let baseline_enabled = tracer["enabled"].as_bool().unwrap();
+        let level = if baseline_level == "debug" {
+            "info"
+        } else {
+            "debug"
+        };
+        let mut failures = Vec::new();
+        let (status, saved) = wire(
+            &state,
+            Method::PATCH,
+            &format!("/api/v1/server/telemetry/tracers/{id}"),
+            &headers,
+            json!({"level": level}),
+        )
+        .await;
+        if status != StatusCode::OK || saved["activation"] != "pending_reload" {
+            failures.push(format!("tracer update: HTTP {}", status.as_u16()));
+        }
+        let readback = saved["telemetry"]["tracers"]
+            .as_array()
+            .and_then(|tracers| tracers.iter().find(|tracer| tracer["id"] == id))
+            .and_then(|tracer| tracer["level"].as_str());
+        if readback != Some(level) {
+            failures.push("tracer readback".into());
+        }
+        // Restore the tracer before asserting accumulated results.
+        let (status, _) = wire(
+            &state,
+            Method::PATCH,
+            &format!("/api/v1/server/telemetry/tracers/{id}"),
+            &headers,
+            json!({"level": baseline_level, "enable": baseline_enabled}),
+        )
+        .await;
+        if status != StatusCode::OK {
+            failures.push(format!("tracer restore: HTTP {}", status.as_u16()));
+        }
+
+        let (_, server_cookie, server_csrf) =
+            owner(&state, "native-telemetry-server-admin", Role::ServerAdmin).await;
+        let server_headers = [
+            ("cookie", server_cookie.as_str()),
+            ("x-csrf-token", server_csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let (status, denied) = wire(
+            &state,
+            Method::GET,
+            "/api/v1/server/telemetry",
+            &server_headers,
+            json!(null),
+        )
+        .await;
+        if status != StatusCode::FORBIDDEN {
+            failures.push(format!(
+                "telemetry read role denial: HTTP {}",
+                status.as_u16()
+            ));
+        }
+        if denied["code"] != "auth.forbidden" {
+            failures.push("telemetry read role denial body".into());
+        }
+        let (status, _) = wire(
+            &state,
+            Method::PATCH,
+            &format!("/api/v1/server/telemetry/tracers/{id}"),
+            &server_headers,
+            json!({"level": level}),
+        )
+        .await;
+        if status != StatusCode::FORBIDDEN {
+            failures.push(format!(
+                "telemetry write role denial: HTTP {}",
+                status.as_u16()
+            ));
+        }
+
+        let audited: Vec<String> = sqlx::query_scalar(
+            "SELECT action FROM audit_log WHERE action IN ('server.telemetry.read', 'server.telemetry.tracer.update') AND outcome = 'ok'",
+        )
+        .fetch_all(&state.db)
+        .await
+        .unwrap();
+        if !audited
+            .iter()
+            .any(|action| action == "server.telemetry.read")
+            || !audited
+                .iter()
+                .any(|action| action == "server.telemetry.tracer.update")
+        {
+            failures.push("telemetry audit rows".into());
+        }
+        assert!(
+            failures.is_empty(),
+            "native telemetry regression failed: {failures:?}"
+        );
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "One native route check keeps creation, readback, role denial, deletion and audit together."
+    )]
+    async fn native_event_levels_create_update_delete_and_role_denial() {
+        let state = native_server_state().await;
+        let (_, cookie, csrf) = owner(&state, "native-event-level-admin", Role::Admin).await;
+        let headers = [
+            ("cookie", cookie.as_str()),
+            ("x-csrf-token", csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let (status, view) = wire(
+            &state,
+            Method::GET,
+            "/api/v1/server/telemetry",
+            &headers,
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let baseline: Vec<&str> = view["eventLevels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|entry| entry["event"].as_str())
+            .collect();
+        let event = ["auth.failed", "auth.success", "acme.auth-start"]
+            .into_iter()
+            .find(|event| !baseline.contains(event))
+            .expect("fixture has a free event for the override test");
+
+        let (status, created) = wire(
+            &state,
+            Method::POST,
+            "/api/v1/server/telemetry/event-levels",
+            &headers,
+            json!({"event": event, "level": "disable"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(created["activation"], "pending_reload");
+        let entry = created["telemetry"]["eventLevels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["event"] == event)
+            .expect("created override is in the readback");
+        let id = entry["id"].as_str().unwrap().to_owned();
+        assert_eq!(entry["level"], "disable");
+
+        let (status, duplicate) = wire(
+            &state,
+            Method::POST,
+            "/api/v1/server/telemetry/event-levels",
+            &headers,
+            json!({"event": event, "level": "info"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(duplicate["code"], "server.event_level_exists");
+
+        let (status, updated) = wire(
+            &state,
+            Method::PATCH,
+            &format!("/api/v1/server/telemetry/event-levels/{id}"),
+            &headers,
+            json!({"level": "trace"}),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let readback = updated["telemetry"]["eventLevels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["id"] == id);
+        assert_eq!(
+            readback.and_then(|entry| entry["level"].as_str()),
+            Some("trace")
+        );
+
+        let (_, server_cookie, server_csrf) =
+            owner(&state, "native-event-level-server", Role::ServerAdmin).await;
+        let server_headers = [
+            ("cookie", server_cookie.as_str()),
+            ("x-csrf-token", server_csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        for method in [Method::PATCH, Method::DELETE] {
+            let (status, _) = wire(
+                &state,
+                method,
+                &format!("/api/v1/server/telemetry/event-levels/{id}"),
+                &server_headers,
+                json!({"level": "info"}),
+            )
+            .await;
+            assert_eq!(status, StatusCode::FORBIDDEN);
+        }
+
+        let (status, deleted) = wire(
+            &state,
+            Method::DELETE,
+            &format!("/api/v1/server/telemetry/event-levels/{id}"),
+            &headers,
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        assert!(
+            !deleted["telemetry"]["eventLevels"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["id"] == id)
+        );
+
+        let audited: Vec<String> = sqlx::query_scalar(
+            "SELECT action FROM audit_log WHERE action IN ('server.telemetry.event-level.create', 'server.telemetry.event-level.update', 'server.telemetry.event-level.delete') AND outcome = 'ok'",
+        )
+        .fetch_all(&state.db)
+        .await
+        .unwrap();
+        for action in [
+            "server.telemetry.event-level.create",
+            "server.telemetry.event-level.update",
+            "server.telemetry.event-level.delete",
+        ] {
+            assert!(
+                audited.iter().any(|row| row == action),
+                "missing audit row {action}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    async fn native_task_reschedule_keeps_task_fields_and_enforces_roles() {
+        let state = native_server_state().await;
+        let (_, admin_cookie, admin_csrf) = owner(&state, "native-task-admin", Role::Admin).await;
+        let (_, reader_cookie, reader_csrf) =
+            owner(&state, "native-task-reader", Role::ServerAdmin).await;
+        let headers = |cookie, csrf| {
+            [
+                ("cookie", cookie),
+                ("x-csrf-token", csrf),
+                ("content-type", "application/json"),
+            ]
+        };
+        let admin = headers(admin_cookie.as_str(), admin_csrf.as_str());
+        let reader = headers(reader_cookie.as_str(), reader_csrf.as_str());
+        let now = chrono::Utc::now();
+        let due = |hours| {
+            (now + chrono::TimeDelta::hours(hours))
+                .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+        };
+        let created = state
+            .stalwart
+            .manage_set(
+                "Task",
+                json!({"create":{"fixture":{
+                    "@type":"StoreMaintenance", "maintenanceType":"resetRateLimiters",
+                    "status":{"@type":"Pending", "due":due(2)}
+                }}}),
+            )
+            .await
+            .unwrap();
+        let id = created["created"]["fixture"]["id"].as_str().unwrap();
+        let read = json!({"ids":[id],"properties":["@type","maintenanceType","status"]});
+        let before = state
+            .stalwart
+            .manage("x:Task/get", read.clone())
+            .await
+            .unwrap();
+        assert!(before["list"][0]["status"]["createdAt"].is_string());
+        assert_eq!(before["list"][0]["status"]["due"], due(2));
+
+        let (status, listed) =
+            wire(&state, Method::GET, "/api/v1/tasks", &admin, json!(null)).await;
+        assert_eq!(status, StatusCode::OK);
+        let task = listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["id"] == id)
+            .unwrap();
+        let action = format!("/api/v1/tasks/{id}/reschedule");
+        let body = json!({"expected":task, "due_at":due(4)});
+        assert_eq!(
+            wire(&state, Method::POST, &action, &reader, body.clone())
+                .await
+                .0,
+            StatusCode::FORBIDDEN
+        );
+        let (status, updated) = wire(&state, Method::POST, &action, &admin, body.clone()).await;
+        assert_eq!(status, StatusCode::OK, "reschedule: {}", updated["code"]);
+        let mut intended = task.clone();
+        intended["due_at"] = json!(due(4));
+        assert_eq!(updated, intended);
+        let (status, stale) = wire(&state, Method::POST, &action, &admin, body).await;
+        assert_eq!(status, StatusCode::CONFLICT);
+        assert_eq!(stale["code"], "tasks.stale");
+        let after = state.stalwart.manage("x:Task/get", read).await.unwrap();
+        let mut stored = before["list"][0].clone();
+        stored["status"]["due"] = json!(due(4));
+        assert_eq!(after["list"][0], stored);
+
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_log \
+             WHERE action='tasks.reschedule' AND actor='native-task-admin' AND target=$1 AND outcome='ok'",
+        )
+        .bind(id)
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert_eq!(audited, 1);
+        state
+            .stalwart
+            .manage_set("Task", json!({"destroy":[id]}))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    async fn native_tls_metadata_readback_and_role_denial() {
+        let state = native_server_state().await;
+        let (_, cookie, csrf) = owner(&state, "native-tls-admin", Role::Admin).await;
+        let headers = [
+            ("cookie", cookie.as_str()),
+            ("x-csrf-token", csrf.as_str()),
+            ("content-type", "application/json"),
+        ];
+        let (status, view) = wire(
+            &state,
+            Method::GET,
+            "/api/v1/server/tls",
+            &headers,
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK);
+        let response_text = serde_json::to_string(&view).unwrap();
+        for secret in [
+            "BEGIN CERTIFICATE",
+            "BEGIN PRIVATE KEY",
+            "PRIVATE_ACCOUNT_KEY",
+        ] {
+            assert!(
+                !response_text.contains(secret),
+                "secret marker reached the TLS view"
+            );
+        }
+        for certificate in view["certificates"].as_array().unwrap() {
+            let allowed = [
+                "id",
+                "issuer",
+                "subjectAlternativeNames",
+                "notValidBefore",
+                "notValidAfter",
+            ];
+            assert!(
+                certificate
+                    .as_object()
+                    .unwrap()
+                    .keys()
+                    .all(|key| allowed.contains(&key.as_str()))
+            );
+            assert!(certificate["id"].as_str().is_some_and(|id| !id.is_empty()));
+            assert!(
+                certificate["issuer"]
+                    .as_str()
+                    .is_some_and(|issuer| !issuer.is_empty())
+            );
+            assert!(certificate["subjectAlternativeNames"].is_array());
+            assert!(certificate["notValidBefore"].as_str().is_some());
+            assert!(certificate["notValidAfter"].as_str().is_some());
+        }
+        for provider in view["acmeProviders"].as_array().unwrap() {
+            let allowed = [
+                "id",
+                "description",
+                "challengeType",
+                "renewBefore",
+                "reuseKey",
+            ];
+            assert!(
+                provider
+                    .as_object()
+                    .unwrap()
+                    .keys()
+                    .all(|key| allowed.contains(&key.as_str()))
+            );
+            assert!(provider["id"].as_str().is_some_and(|id| !id.is_empty()));
+            assert!(provider["description"].as_str().is_some());
+            assert!(provider["challengeType"].as_str().is_some());
+            assert!(provider["renewBefore"].as_str().is_some());
+            assert!(provider["reuseKey"].is_boolean());
+        }
+
+        let (_, server_cookie, server_csrf) =
+            owner(&state, "native-tls-server-admin", Role::ServerAdmin).await;
+        let server_headers = [
+            ("cookie", server_cookie.as_str()),
+            ("x-csrf-token", server_csrf.as_str()),
+        ];
+        let (status, denied) = wire(
+            &state,
+            Method::GET,
+            "/api/v1/server/tls",
+            &server_headers,
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::FORBIDDEN);
+        assert_eq!(denied["code"], "auth.forbidden");
+
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_log WHERE action = 'server.tls.read' AND outcome = 'ok'",
+        )
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert!(audited >= 1);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    async fn native_cluster_inventory_includes_the_first_lease() {
+        let state = native_server_state().await;
+        let (_, admin_cookie, _) = owner(&state, "native-cluster-admin", Role::Admin).await;
+        let (_, reader_cookie, _) = owner(&state, "native-cluster-reader", Role::ServerAdmin).await;
+        let path = "/api/v1/server/cluster";
+        let (status, data) = wire(
+            &state,
+            Method::GET,
+            path,
+            &[("cookie", admin_cookie.as_str())],
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "cluster read: {}", data["code"]);
+        let nodes = data["nodes"].as_array().unwrap();
+        assert_eq!(nodes.len(), 1);
+        assert_eq!(nodes[0]["nodeId"], 0);
+        assert_eq!(nodes[0]["status"], "active");
+        assert!(nodes[0]["lastRenewal"].is_string());
+        assert_eq!(nodes[0].as_object().unwrap().len(), 4);
+        let (denied, _) = wire(
+            &state,
+            Method::GET,
+            path,
+            &[("cookie", reader_cookie.as_str())],
+            json!(null),
+        )
+        .await;
+        assert_eq!(denied, StatusCode::FORBIDDEN);
+    }
+
+    #[tokio::test]
+    #[ignore = "requires an explicitly owned local disposable native instance and PostgreSQL"]
+    async fn native_arf_inventory_distinguishes_empty_from_denied() {
+        let state = native_server_state().await;
+        let (_, admin_cookie, _) = owner(&state, "native-arf-admin", Role::Admin).await;
+        let (_, reader_cookie, _) = owner(&state, "native-arf-reader", Role::ServerAdmin).await;
+        let path = "/api/v1/tasks/reports?source=arf";
+        let (status, data) = wire(
+            &state,
+            Method::GET,
+            path,
+            &[("cookie", admin_cookie.as_str())],
+            json!(null),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "ARF inventory: {}", data["code"]);
+        assert_eq!(
+            data,
+            json!({"total":0, "items":[], "sources":[{
+                "kind":"arf", "direction":"received", "total":0,
+                "returned":0, "bounded":false, "state":"empty"
+            }]})
+        );
+        let (denied, _) = wire(
+            &state,
+            Method::GET,
+            path,
+            &[("cookie", reader_cookie.as_str())],
+            json!(null),
+        )
+        .await;
+        assert_eq!(denied, StatusCode::FORBIDDEN);
+        let audited: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM audit_log \
+             WHERE action='tasks.reports.read' AND actor='native-arf-admin' \
+             AND details->>'source'='arf' AND outcome='ok'",
+        )
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+        assert_eq!(audited, 1);
     }
 
     async fn native_restore_server_fixture(

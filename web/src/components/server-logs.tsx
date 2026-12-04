@@ -15,17 +15,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { useI18n } from '@/i18n/provider'
 import type { LogEvent } from '@/lib/metric-details'
 import { formatBytes, formatDateTime } from '@/lib/format'
+import { DEFAULT_PAGE_SIZE, moveCursor } from '@/lib/pagination'
 
 type EventEntry = Awaited<ReturnType<typeof serverLogs>>['entries'][number]
 
@@ -113,7 +106,7 @@ function LogEntrySummary({ entry }: { entry: EventEntry }) {
   const { t } = useI18n()
   const { eventName, context } = useLogFormat()
   return (
-    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm hover:bg-accent [&::-webkit-details-marker]:hidden">
+    <summary className="control-focus flex cursor-pointer list-none flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm hover:bg-muted/50 motion-safe:transition-colors [&::-webkit-details-marker]:hidden">
       <time className="text-muted-foreground" dateTime={entry.timestamp}>
         {formatDateTime(entry.timestamp)}
       </time>
@@ -123,7 +116,7 @@ function LogEntrySummary({ entry }: { entry: EventEntry }) {
       <span className="font-medium">{eventName(entry.code)}</span>
       <span className="min-w-0 flex-1 truncate text-muted-foreground">{context(entry)}</span>
       <ChevronDown
-        className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+        className="size-4 shrink-0 text-muted-foreground group-open:rotate-180 motion-safe:transition-transform"
         aria-hidden
       />
     </summary>
@@ -190,14 +183,14 @@ export function RelatedServerLogs({ events }: { events: readonly LogEvent[] }) {
       {logs.data && !logs.isError ? (
         !logs.data.available ? (
           <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-            {t('server.logs.related.unavailable')}
+            {t('server.logs.unavailable')}
           </p>
         ) : entries.length ? (
           <>
             <ul className="flex flex-col gap-1">
               {entries.map((entry) => (
                 <li key={logKey(entry)}>
-                  <details className="group rounded-md border bg-background open:bg-accent/20">
+                  <details className="group rounded-md border bg-background">
                     <LogEntrySummary entry={entry} />
                     <div className="border-t px-3 py-3">
                       <LogEntryDetails entry={entry} />
@@ -230,166 +223,121 @@ export function RelatedServerLogs({ events }: { events: readonly LogEvent[] }) {
   )
 }
 
-export function ServerLogs({ active, event }: { active: boolean; event?: LogEvent }) {
+const LOG_PAGE_SIZES = [25, 50, 100] as const
+
+export function ServerLogs({ active }: { active: boolean }) {
   const { t } = useI18n()
   const { eventName, context } = useLogFormat()
-  const [limit, setLimit] = useState(50)
+  const [perPage, setPerPage] = useState<number>(DEFAULT_PAGE_SIZE)
   const [trail, setTrail] = useState<string[]>([])
   const [selected, setSelected] = useState<EventEntry | null>(null)
   const detailTrigger = useRef<HTMLButtonElement | null>(null)
   const cursor = trail.at(-1)
   const logs = useQuery({
-    queryKey: ['server', 'logs', event, limit, cursor],
-    queryFn: () => serverLogs({ limit, cursor, event }),
+    queryKey: ['server', 'logs', perPage, cursor],
+    queryFn: () => serverLogs({ limit: perPage, cursor }),
     enabled: active,
     retry: false,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: !cursor,
   })
+  const data = logs.isError ? undefined : logs.data
+  const nextCursor = data?.available && !data.pagination_limited ? data.next_cursor : null
+  const emptyMessage = logs.isPending ? (
+    <LoadingState />
+  ) : logs.isError ? (
+    <div role="alert" className="flex flex-col items-start gap-2">
+      <p className="text-destructive">{t('server.logs.error')}</p>
+      <Button variant="outline" size="sm" onClick={() => void logs.refetch()}>
+        {t('common.retry')}
+      </Button>
+    </div>
+  ) : data?.available === false ? (
+    t('server.logs.unavailable')
+  ) : (
+    t('server.logs.empty')
+  )
   return (
-    <section className="flex min-h-0 min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="text-base font-semibold">{t('server.logs.title')}</h2>
-        {event ? <Badge variant="secondary">{t('server.logs.categories.' + event)}</Badge> : null}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="server-log-limit">{t('server.logs.limit')}</Label>
-          <Select
-            value={String(limit)}
-            disabled={logs.isFetching}
-            onValueChange={(value) => {
-              setLimit(Number(value))
-              setTrail([])
-            }}
-          >
-            <SelectTrigger id="server-log-limit">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {[25, 50, 100].map((size) => (
-                <SelectItem key={size} value={String(size)}>
-                  {size}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <Button
-          variant="outline"
-          disabled={logs.isFetching}
-          onClick={() => {
-            if (trail.length) setTrail([])
-            else void logs.refetch()
-          }}
-        >
-          {t('server.logs.newest')}
-        </Button>
-        <span className="pb-2 text-xs text-muted-foreground">{t('server.logs.scope')}</span>
-      </div>
-      {logs.isPending ? <LoadingState /> : null}
-      {logs.isError ? (
-        <div role="alert" className="flex flex-col gap-2 text-sm">
-          <p className="text-destructive">{t('server.logs.error')}</p>
+    <section className="flex min-h-0 min-w-0 flex-col gap-2">
+      <h2 className="text-base font-semibold">{t('server.logs.title')}</h2>
+      <LocalDataTable
+        data={data?.available ? data.entries : []}
+        rowKey={(entry) => entry.id}
+        emptyMessage={emptyMessage}
+        searchPlaceholder={t('server.logs.searchPage')}
+        cursorPagination={{
+          page: trail.length,
+          perPage,
+          pageSizes: LOG_PAGE_SIZES,
+          hasNext: Boolean(nextCursor),
+          disabled: logs.isFetching,
+          onPerPage: (size) => {
+            setPerPage(size)
+            setTrail([])
+          },
+          onPage: (page) => setTrail((current) => moveCursor(current, page, nextCursor)),
+        }}
+        columns={[
+          {
+            id: 'timestamp',
+            header: t('server.logs.timestamp'),
+            dataType: 'date',
+            cell: (entry) => (
+              <time dateTime={entry.timestamp}>{formatDateTime(entry.timestamp)}</time>
+            ),
+          },
+          {
+            id: 'level',
+            header: t('server.logs.level'),
+            filterLabel: (value) => t('server.logs.levels.' + value),
+            cell: (entry) => (
+              <Badge variant={entry.level === 'error' ? 'destructive' : 'secondary'}>
+                {t('server.logs.levels.' + entry.level)}
+              </Badge>
+            ),
+          },
+          {
+            id: 'code',
+            header: t('server.logs.event'),
+            filterLabel: eventName,
+            cell: (entry) => (
+              <div className="flex max-w-xs flex-col gap-1 whitespace-normal break-words">
+                <span>{eventName(entry.code)}</span>
+                {eventName(entry.code) !== entry.code ? (
+                  <code className="text-xs text-muted-foreground">{entry.code}</code>
+                ) : null}
+              </div>
+            ),
+          },
+          {
+            id: 'details',
+            header: t('server.logs.details'),
+            accessor: (entry) =>
+              entry.details.map((field) => field.key + ' ' + field.value).join(' '),
+            cell: (entry) => (
+              <span className="line-clamp-2 min-w-40 max-w-sm whitespace-normal break-words text-sm">
+                {context(entry) || '—'}
+              </span>
+            ),
+          },
+        ]}
+        renderActions={(entry) => (
           <Button
-            className="self-start"
+            size="sm"
             variant="outline"
-            onClick={() => {
-              void logs.refetch()
+            onClick={(event) => {
+              detailTrigger.current = event.currentTarget
+              setSelected(entry)
             }}
           >
-            {t('common.retry')}
+            {t('common.details')}
           </Button>
-        </div>
+        )}
+      />
+      {data?.pagination_limited ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t('server.logs.paginationLimited')}
+        </p>
       ) : null}
-      {logs.data && !logs.isError ? (
-        <>
-          <LocalDataTable
-            key={limit + ':' + (cursor ?? 'latest')}
-            data={logs.data.entries}
-            rowKey={(entry) => entry.id}
-            emptyMessage={t(event ? 'dashboard.details.noMatchingEvents' : 'server.logs.empty')}
-            columns={[
-              {
-                id: 'timestamp',
-                header: t('server.logs.timestamp'),
-                dataType: 'date',
-                cell: (entry) => (
-                  <time dateTime={entry.timestamp}>{formatDateTime(entry.timestamp)}</time>
-                ),
-              },
-              {
-                id: 'level',
-                header: t('server.logs.level'),
-                filterLabel: (value) => t('server.logs.levels.' + value),
-                cell: (entry) => (
-                  <Badge variant={entry.level === 'error' ? 'destructive' : 'secondary'}>
-                    {t('server.logs.levels.' + entry.level)}
-                  </Badge>
-                ),
-              },
-              {
-                id: 'code',
-                header: t('server.logs.event'),
-                filterLabel: eventName,
-                cell: (entry) => (
-                  <div className="flex max-w-xs flex-col gap-1 whitespace-normal break-words">
-                    <span>{eventName(entry.code)}</span>
-                    {eventName(entry.code) !== entry.code ? (
-                      <code className="text-xs text-muted-foreground">{entry.code}</code>
-                    ) : null}
-                  </div>
-                ),
-              },
-              {
-                id: 'details',
-                header: t('server.logs.details'),
-                accessor: (entry) =>
-                  entry.details.map((field) => field.key + ' ' + field.value).join(' '),
-                cell: (entry) => (
-                  <span className="line-clamp-2 min-w-40 max-w-sm whitespace-normal break-words text-sm">
-                    {context(entry) || '—'}
-                  </span>
-                ),
-              },
-            ]}
-            renderActions={(entry) => (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={(event) => {
-                  detailTrigger.current = event.currentTarget
-                  setSelected(entry)
-                }}
-              >
-                {t('common.details')}
-              </Button>
-            )}
-          />
-          {logs.data.pagination_limited ? (
-            <p role="status" className="text-sm text-muted-foreground">
-              {t('server.logs.paginationLimited')}
-            </p>
-          ) : null}
-        </>
-      ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          disabled={!trail.length || logs.isFetching}
-          onClick={() => setTrail((current) => current.slice(0, -1))}
-        >
-          {t('common.previous')}
-        </Button>
-        <Button
-          variant="outline"
-          disabled={!logs.data?.next_cursor || logs.isError || logs.isFetching}
-          onClick={() => {
-            if (logs.data?.next_cursor) setTrail((current) => [...current, logs.data.next_cursor!])
-          }}
-        >
-          {t('server.logs.older')}
-        </Button>
-      </div>
       <Dialog
         open={selected !== null}
         onOpenChange={(open) => {

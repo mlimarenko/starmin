@@ -130,12 +130,13 @@ async fn healthcheck() -> Result<(), Box<dyn std::error::Error>> {
         .map_or_else(|| PathBuf::from("config"), PathBuf::from);
     let settings = config::Settings::load(&config_dir)?;
     let http = reqwest::Client::new();
-    for surface in [&settings.server.admin, &settings.server.user] {
+    let admin_health = settings.server.admin_base_path.path("/api/v1/health");
+    for (surface, path) in [
+        (&settings.server.admin, admin_health.as_str()),
+        (&settings.server.user, "/api/v1/health"),
+    ] {
         let health: serde_json::Value = http
-            .get(format!(
-                "http://127.0.0.1:{}/api/v1/health",
-                surface.bind.port()
-            ))
+            .get(format!("http://127.0.0.1:{}{path}", surface.bind.port()))
             .header(reqwest::header::HOST, surface.public_origin.authority())
             .send()
             .await?

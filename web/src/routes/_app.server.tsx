@@ -9,6 +9,10 @@ import { ServerListeners } from '@/components/server-listeners'
 import { ServerDiagnostics } from '@/components/server-diagnostics'
 import { ServerLogs } from '@/components/server-logs'
 import { ServerBlockedIps } from '@/components/server-blocked-ips'
+import { ServerDomains } from '@/components/server-domains'
+import { ServerTelemetry } from '@/components/server-telemetry'
+import { ServerTls } from '@/components/server-tls'
+import { ServerCluster } from '@/components/server-cluster'
 import { LoadingState } from '@/components/data-state'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -19,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@piping-space/ui'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +36,18 @@ import {
 } from '@/components/ui/alert-dialog'
 import { useI18n } from '@/i18n/provider'
 
-const TABS = ['settings', 'actions', 'diagnostics', 'logs', 'connections', 'blocked-ips'] as const
+const TABS = [
+  'settings',
+  'telemetry',
+  'tls',
+  'cluster',
+  'actions',
+  'diagnostics',
+  'logs',
+  'connections',
+  'blocked-ips',
+  'domains',
+] as const
 function parseTab(value: unknown): (typeof TABS)[number] {
   return TABS.find((tab) => tab === value) ?? 'settings'
 }
@@ -87,11 +102,11 @@ function ServerPage() {
         onValueChange={(value) => {
           void navigate({ search: { tab: parseTab(value) } })
         }}
-        className="min-h-0 min-w-0 flex-1 gap-4"
+        className="min-h-0 flex-1"
       >
-        <TabsList className="w-full shrink-0 flex-wrap justify-start gap-1 group-data-[orientation=horizontal]/tabs:h-auto">
+        <TabsList aria-label={t('server.title')}>
           {TABS.map((name) => (
-            <TabsTrigger key={name} value={name} className="h-auto grow sm:grow-0">
+            <TabsTrigger key={name} value={name}>
               {t('server.tabs.' + name)}
             </TabsTrigger>
           ))}
@@ -143,6 +158,15 @@ function ServerPage() {
             ))}
           </div>
         </TabsContent>
+        <TabsContent value="telemetry" className="min-w-0">
+          <ServerTelemetry canEdit={me.can_manage_server} reloadVersion={reloadVersion} />
+        </TabsContent>
+        <TabsContent value="tls" className="min-w-0">
+          <ServerTls />
+        </TabsContent>
+        <TabsContent value="cluster" className="min-w-0">
+          <ServerCluster />
+        </TabsContent>
         <TabsContent value="actions" forceMount className="min-w-0 data-[state=inactive]:hidden">
           <ServerActions
             canRun={me.can_run_server_actions}
@@ -168,6 +192,9 @@ function ServerPage() {
         </TabsContent>
         <TabsContent value="blocked-ips" className="flex min-h-0 min-w-0 flex-col">
           <ServerBlockedIps canUnblock={me.can_manage_server && me.can_run_server_actions} />
+        </TabsContent>
+        <TabsContent value="domains" className="min-w-0">
+          <ServerDomains canEdit={me.can_manage_server} />
         </TabsContent>
         <TabsContent value="connections" className="min-w-0">
           <div className="flex min-w-0 flex-col gap-4">

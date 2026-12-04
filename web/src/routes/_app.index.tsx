@@ -9,7 +9,7 @@ import { MetricsTrend } from '@/components/metrics-trend'
 import { MetricDetails } from '@/components/metric-details'
 import { ServerBlockedIps } from '@/components/server-blocked-ips'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@piping-space/ui'
 import { useI18n } from '@/i18n/provider'
 import { strParam } from '@/lib/search-params'
 import type { MetricDetail } from '@/lib/metric-details'
@@ -139,7 +139,19 @@ function DashboardPage() {
 
   return (
     <div className="flex w-full min-w-0 max-w-7xl flex-col gap-4">
-      <h1 className="text-lg font-semibold tracking-tight">{t('dashboard.title')}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-lg font-semibold tracking-tight">{t('dashboard.title')}</h1>
+        {tab === 'overview' ? (
+          <WindowToggle
+            value={window}
+            onChange={(next) =>
+              void navigate({
+                search: (prev) => ({ ...prev, window: next === '24h' ? undefined : next }),
+              })
+            }
+          />
+        ) : null}
+      </div>
       <Tabs
         value={tab}
         onValueChange={(value) =>
@@ -151,27 +163,13 @@ function DashboardPage() {
           })
         }
       >
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0 overflow-x-auto overflow-y-hidden">
-            <TabsList>
-              {TABS.map((value) => (
-                <TabsTrigger key={value} value={value}>
-                  {t(`dashboard.tabs.${value}`)}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </div>
-          {tab === 'overview' ? (
-            <WindowToggle
-              value={window}
-              onChange={(next) =>
-                void navigate({
-                  search: (prev) => ({ ...prev, window: next === '24h' ? undefined : next }),
-                })
-              }
-            />
-          ) : null}
-        </div>
+        <TabsList aria-label={t('dashboard.title')}>
+          {TABS.map((value) => (
+            <TabsTrigger key={value} value={value}>
+              {t(`dashboard.tabs.${value}`)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
         <TabsContent value="overview">
           <OverviewTab window={window} onDetail={openDetail} />
         </TabsContent>

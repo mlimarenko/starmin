@@ -3,12 +3,13 @@
 Administration and personal webmail for the [Stalwart](https://stalw.art) mail server. Administration covers the day-to-day
 work of a mail administrator — mailboxes, addresses, mailing lists, forwarding and auto-reply,
 reading a mailbox for support, the delivery queue — and talks to Stalwart only through its API.
-The global spam settings are available in the panel; listeners and TLS stay in Stalwart's own UI.
+The global spam settings are available in the panel; server listeners and
+certificates are managed by the deployment rather than edited in the panel.
 
 Status: early development.
 
-Personal webmail is a candidate under native integration validation, not full Thunderbird
-parity. The [webmail contract and feature matrix](docs/webmail.md) record the boundaries.
+Personal webmail is included, not full Thunderbird parity. The
+[webmail contract and feature matrix](docs/webmail.md) record the boundaries.
 
 ## Features
 
@@ -16,6 +17,7 @@ parity. The [webmail contract and feature matrix](docs/webmail.md) record the bo
 | --- | --- |
 | Mailboxes | Search by substring, view usage and quota, create, edit description, quota and aliases, set a password, lock/unlock sign-in and sending, delete one mailbox or every selected mailbox |
 | Addresses and lists | Mailing lists: members, aliases, create, delete, authenticated sender rules |
+| Native directory | Manage groups and calendar resources with directory permissions. Changing group membership also requires permission to read mail. Administrators can view stored native roles and OAuth registrations without exposing client secrets. |
 | Delivery rules | Quarantine server-classified spam or prohibited attachment filenames, keep a local copy or not, forward to addresses (optionally during a date window), auto-reply with its own date window and frequency — stored as the mailbox's Sieve script |
 | Mail viewer | Folders, searchable message previews, previous/next navigation, a mobile reading view, attachments and raw-message downloads; reads are audited and preserve unread flags |
 | Mail cleanup | Preview old messages in several or all eligible folders, or selected messages, before moving them to trash; permanently clear trash only with explicit confirmation |
@@ -23,7 +25,8 @@ parity. The [webmail contract and feature matrix](docs/webmail.md) record the bo
 | Audit log | Who changed what and who read whose mail |
 | Dashboard | Community Prometheus event counters, native queue total, history with reset/gap warnings, and metric details linking to directory, queue, settings, event logs and current IP blocks |
 | Spam filter | Edit native global thresholds, trust and greylisting; create, edit and delete rules, tags, DNSBL servers and file-extension policies; configure DNSBL limits, classifier models/training and Pyzor. The server's AI model tiers are not supported by the panel. |
-| Server | Administrators edit native SMTP, JMAP, IMAP, HTTP, retention and connection limits; run confirmed maintenance actions and fixed synthetic diagnostics; inspect event details and current IP blocks; unblock a selected IP with confirmation and native rule reload |
+| Server | Administrators edit native SMTP, JMAP, IMAP, HTTP, retention and connection limits; run confirmed maintenance actions and fixed synthetic diagnostics; inspect event details, current IP blocks and recorded cluster-node leases; unblock a selected IP with confirmation and native rule reload |
+| Tasks and reports | Read native background tasks and search-index queues. Reschedule a selected `StoreMaintenance` task or outgoing DMARC/TLS report, with readback of the new time. Delete one selected incoming DMARC/TLS report after exact-summary confirmation and an absence readback. View bounded DMARC/TLS summaries and incoming ARF receipt and expiry times, without exposing bodies or addresses. |
 | Appearance | Administrators set the product title, logo text, light/dark primary and accent colours, and upload a browser icon; panel and personal webmail show the same brand, including before sign-in |
 | API tokens | Scoped, expiring credentials for the REST API and MCP, with OpenAPI/Swagger documentation and connection examples |
 
@@ -34,13 +37,14 @@ reload. Native writes cannot atomically guard against another writer changing th
 An unknown removal or reload outcome requires a fresh read and explicit recovery, not an
 automatic retry. Logs show native event codes and named details such as accounts, IPs,
 recipients, queue IDs and errors. Credentials, message bodies and raw protocol payloads
-are withheld. Log categories filter one bounded native page at a time; earlier records
-load on request. Logs are retained events, not a live connection list.
+are withheld. The event log uses the shared pager to load native pages. Search and column
+filters apply to the page shown, not the whole retained log. The pager does not show a total
+because the native cursor does not provide a matching count.
 
-Data tables share column sorting, searchable value-list filters and one search field across
-their data columns. Values selected within a column are alternatives; filters on different
-columns must all match. Search, filtering and sorting apply before pagination. Changing them
-returns to the first page; directory, queue and audit views keep these controls in the URL.
+Data tables share one search field and put sorting and searchable value filters in column
+headers. Values selected within a column are alternatives; filters on different columns must
+all match. Outside the event log, search, filtering and sorting apply before pagination and
+return to the first page. Directory, queue and audit views keep these controls in the URL.
 Selection checkboxes and action buttons are not data columns.
 Mailbox usage is ordered by its exact used/quota ratio, not absolute bytes; unlimited quotas
 sort last in either direction. Mailbox descriptions are stored in Stalwart, editable in
@@ -160,6 +164,15 @@ or read native logs, including through explicitly scoped API tokens. Existing to
 server permissions. Every server read and action is audited. Durations and rate periods use milliseconds; optional values can be cleared,
 while omitted fields stay unchanged. Retention schedules are never replaced.
 
+Telemetry readback lists native tracer sources with their enable flag and event level, the
+per-event tracing overrides, and the Prometheus registration with the panel's observed scrape.
+Tracer enable, tracer level and per-event levels are editable and verified by native readback.
+Prometheus exposure is read-only: the panel does not create an unauthenticated endpoint or
+handle its native credentials. TLS readback shows stored certificate issuer, subject alternative
+names and validity dates plus ACME provider identity and renewal settings. Certificate and key
+bytes, ACME URLs, account data and credentials are never requested; registry presence is not a
+live handshake or proof of activation.
+
 Registry values may be native defaults: a readable singleton does not prove explicit
 configuration or runtime activation. A save acknowledgement plus matching readback means
 stored, with reload pending (or restart pending for the system connection limit). Reload is a
@@ -174,6 +187,13 @@ Native `threadPoolSize` has no runtime consumer in the supported version and is 
 an editable control. Retention changes may cause native background jobs to delete expired data
 after activation. Native registry writes have no compare-and-swap token; concurrent edits to
 the same property can overwrite each other.
+
+Server → Domains lists native domains and DKIM signature metadata, never private keys.
+Starmin creates domains with the native `enable` flag off and with manual DNS, certificate and
+DKIM management. Administrators can edit descriptions or set the flag. Starmin reads the saved
+values back; it does not use them to infer whether Stalwart accepts mail or allows sign-in.
+For an existing automatic DKIM policy, administrators can set the RSA size for new keys.
+Saving the size does not confirm key rotation, signing, or DNS publication.
 
 Maintenance actions are a fixed, create-only native allowlist: settings, TLS certificate,
 lookup-store and blocked-IP reloads; cache and negative-cache invalidation; delivery-queue
@@ -373,6 +393,13 @@ then configure `server.user.*` separately. Images contain `web/admin` and `web/u
 The personal SPA sign-in path is `/sign-in`; native Stalwart owns `/login`, `/auth/`,
 `/.well-known/`, `/jmap/`, `/dav/`, `/account/` and exact `/api`. A reverse proxy must route
 Starmin's `/api/v1/` specifically before native `/api` or the personal SPA.
+
+To mount the built admin SPA under `/admin/`, set `STARMIN__SERVER__ADMIN_BASE_PATH=/admin`.
+Keep `server.admin.public_origin` pathless. Route `/admin` and `/admin/` descendants
+to the admin listener without stripping the prefix, and register
+`https://admin.example.com/admin/api/v1/auth/sso/callback` with the identity provider.
+The deployment health probe and API clients must also use the prefix. There is no
+root admin API with this setting; the personal listener keeps its existing URLs.
 
 ## License
 

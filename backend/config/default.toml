@@ -11,6 +11,9 @@
 # [error_reporting]
 # dsn_file = "/run/secrets/starmin_error_reporting_dsn"
 
+[server]
+admin_base_path = "/"
+
 [server.admin]
 bind = "0.0.0.0:8080"
 public_origin = "http://localhost:8080"

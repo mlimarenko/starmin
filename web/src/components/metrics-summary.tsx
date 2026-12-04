@@ -317,7 +317,7 @@ export function ReportTable({
             id: 'sources',
             header: t('dashboard.reports.sources'),
             dataType: 'string-array',
-            className: 'hidden md:table-cell',
+            className: 'max-w-80 min-w-40 whitespace-normal [overflow-wrap:anywhere]',
             cell: (row) => row.sources.join(', '),
           },
         ]}
